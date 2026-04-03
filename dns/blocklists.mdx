@@ -1,0 +1,116 @@
+---
+title: 'DNS blocklists'
+description: 'Block ads, trackers, malware, and other unwanted domains using remote or on-device blocklists.'
+keywords: ['blocklist', 'dns blocking', 'ad block', 'tracker', 'malware', 'parental control', 'privacy']
+---
+
+Rethink DNS supports two blocklist modes: **remote** blocklists applied at the resolver level and **on-device** blocklists applied locally. Both use the same underlying blocklist data but differ in where filtering happens.
+
+## Remote blocklists
+
+Remote blocklists are enforced by the Rethink DNS resolver on Cloudflare Workers. When you select lists, the app encodes your choices into a **stamp** — a compact Base32 string — and appends it to the resolver URL. The resolver reads the stamp and blocks matching domains before returning a response.
+
+```
+https://sky.rethinkdns.com/1:AAAB...
+```
+
+The path segment after `/` encodes the selected blocklists. You never have to construct this manually: the configurator at [rethinkdns.com/configure](https://rethinkdns.com/configure) generates the stamped URL and the app stores it for you.
+
+**Advantages:**
+- No download required; lists are maintained server-side.
+- Works on all build variants including Google Play.
+- Blocking happens before a response reaches the device.
+
+## On-device blocklists
+
+On-device (local) blocklists are bundled with or downloaded to the device and applied inside the VPN tunnel before the query is forwarded to any resolver. This variant is available on **F-Droid** and **local builds** only; it is not available on Play Store builds due to platform policies.
+
+<Note>
+The Play Store variant of Rethink DNS does not include on-device blocklists. Use remote blocklists or switch to the F-Droid or direct-APK build to get on-device filtering.
+</Note>
+
+**Advantages:**
+- Works completely offline.
+- No DNS query reaches the resolver for blocked domains.
+- Lists are stored on the device and can be updated independently.
+
+### Enabling on-device blocklists
+
+<Steps>
+  <Step title="Open DNS settings">
+    Tap **DNS** in the bottom navigation bar, then tap **Local blocklists**.
+  </Step>
+  <Step title="Download the blocklist files">
+    Tap **Download** to fetch the latest blocklist data from Rethink DNS servers. The app downloads a `filetag.json` index and the associated data files.
+  </Step>
+  <Step title="Select lists">
+    Browse by category and toggle the lists you want to enable.
+  </Step>
+  <Step title="Apply">
+    Tap **Apply**. The app generates a local stamp encoding your selection and activates filtering.
+  </Step>
+</Steps>
+
+## Blocklist categories
+
+Blocklists are organized into three top-level groups:
+
+<AccordionGroup>
+  <Accordion title="Security">
+    Blocks domains associated with malware, phishing, ransomware, botnets, and other active threats. Sources include threat-intelligence feeds, typosquatting lists, and community-maintained malware domain databases.
+
+    **Example lists:** abuse.ch domains, NoCoin (cryptomining), threat-intelligence feeds, phishing army.
+
+    Use this category to protect against drive-by downloads, malware command-and-control servers, and phishing sites.
+  </Accordion>
+
+  <Accordion title="Privacy">
+    Blocks trackers, analytics endpoints, data brokers, and advertising networks that collect behavioral data without meaningful consent.
+
+    **Example lists:** EasyPrivacy, 1Hosts, Steven Black unified hosts, AdGuard tracking protection, Combined Privacy Block Lists.
+
+    Use this category to reduce the amount of telemetry and tracking data that leaves your device.
+  </Accordion>
+
+  <Accordion title="Parental control">
+    Blocks content categories that are typically restricted for younger users, including adult content, gambling, piracy, and social media. Also covers domains belonging to specific consumer services such as VPN providers, gaming platforms, and streaming services.
+
+    **Sub-groups include:**
+    - `services` — specific apps and platforms (e.g., VPN services, analytics SDKs)
+    - `piracy` — torrent sites and piracy-related domains
+    - `threat-intelligence-feeds` — drug-related and gambling domains from community lists
+
+    Use this category to enforce content policies on shared or children's devices.
+  </Accordion>
+</AccordionGroup>
+
+## Blocklist packs
+
+Within each category, individual lists are grouped into **packs** with associated severity levels:
+
+| Pack | Description |
+|---|---|
+| `aggressiveprivacy` | Maximum privacy; may cause false positives on some sites. |
+| `extremeprivacy` | Highest coverage; suitable for privacy-focused users. |
+| `vpn & proxies` | Blocks known VPN and proxy service domains. |
+| `torrents` / `piracy` | Blocks torrent trackers and piracy-related sites. |
+
+Packs let you enable a curated set of lists with a single tap rather than selecting hundreds of individual lists manually.
+
+## Updating blocklists
+
+Blocklist data is versioned by a Unix timestamp. The app checks for updates periodically (configurable in **DNS settings** under **Check for blocklist updates**). When a newer version is available, you will see an update prompt. Tap **Update** to download the latest data.
+
+<Tip>
+Enable **Periodically check for blocklist updates** in DNS settings so your lists stay current without manual intervention.
+</Tip>
+
+## How stamps work
+
+A stamp encodes the integer IDs of all selected blocklists into a Base32 bitfield. When Rethink DNS receives a query for a URL like:
+
+```
+https://sky.rethinkdns.com/1:YAYBACABEDAgAA==
+```
+
+It decodes the stamp, looks up the corresponding blocklists, and blocks the domain if it appears in any of them. This mechanism means your blocklist configuration is fully contained in the resolver URL — no account or server-side state is needed.

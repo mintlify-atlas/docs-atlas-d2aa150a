@@ -1,0 +1,169 @@
+---
+title: "Testing"
+description: "How to run unit tests, instrumentation tests, lint, and static analysis for Rethink DNS + Firewall + VPN."
+keywords: ["testing", "unit tests", "espresso", "robolectric", "detekt", "lint", "ci", "github actions"]
+---
+
+## Test dependencies
+
+| Library | Version | Purpose |
+|---|---|---|
+| JUnit 4 (`junit:junit`) | 4.13.2 | Test runner and assertions |
+| Robolectric (`org.robolectric:robolectric`) | 4.16 | Run Android-specific code on the JVM without a device |
+| Mockito (`org.mockito:mockito-core`) | 5.20.0 | Mocking framework |
+| MockK (`io.mockk:mockk`) | 1.14.6 | Kotlin-idiomatic mocking |
+| Koin Test (`io.insert-koin:koin-test`) | 4.1.1 | Verify Koin DI modules and inject test instances |
+| Coroutines test (`kotlinx-coroutines-test`) | 1.10.2 | `TestCoroutineDispatcher` and `runTest` for suspending functions |
+| `androidx.arch.core:core-testing` | 2.2.0 | `InstantTaskExecutorRule` for synchronous LiveData testing |
+| Espresso (`androidx.test.espresso:espresso-core`) | 3.7.0 | UI instrumentation tests |
+| `androidx.test.ext:junit` | 1.3.0 | AndroidJUnit4 runner |
+
+## Test files
+
+### Unit tests (`app/src/test/`)
+
+These tests run on the JVM with Robolectric for Android framework emulation.
+
+| File | What it tests |
+|---|---|
+| `service/FirewallManagerTest.kt` | Firewall allow/block decisions, rule evaluation order |
+| `service/FirewallRulesetTest.kt` | Ruleset parsing and combination logic |
+| `service/IpRulesTest.kt` | IP-based firewall rule matching |
+| `service/WireguardManagerTest.kt` | WireGuard config management and peer operations |
+| `service/TempAllowExpiryWorkerTest.kt` | WorkManager task that expires temporary firewall allows |
+| `wireguard/WgHopManagerTest.kt` | WireGuard hop/multi-tunnel configuration |
+| `ui/activity/WelcomeActivityTest.kt` | Welcome screen unit behaviour |
+| `ui/activity/AppInfoActivityUnitTest.kt` | App info screen logic |
+| `ui/fragment/HomeScreenFragmentTest.kt` | Home screen fragment state |
+| `ui/HomeScreenActivityDialogTest.kt` | Dialog interactions on the home screen |
+| `adapter/FirewallAppListAdapterTest.kt` | RecyclerView adapter for the firewall app list |
+| `adapter/WgConfigAdapterTest.kt` | RecyclerView adapter for WireGuard configuration list |
+| `receiver/BraveAutoStartReceiverTest.kt` | Boot broadcast receiver |
+| `receiver/UserPresentReceiverTest.kt` | Screen-unlock broadcast receiver |
+| `shadows/ShadowRouterStats.kt` | Robolectric shadow for router statistics |
+| `ExampleUnitTest.kt` | Placeholder / smoke test |
+
+### Instrumentation tests (`app/src/androidTest/`)
+
+These tests run on a real device or emulator.
+
+| File | What it tests |
+|---|---|
+| `ui/activity/AppInfoActivityTest.kt` | App info activity UI flows with Espresso |
+| `ui/HomeScreenActivityDialogInstrumentedTest.kt` | Home screen dialog interactions on-device |
+| `AntiCensorshipActivityTest.kt` | Anti-censorship feature activity |
+| `ExampleInstrumentedTest.kt` | Placeholder / smoke test |
+
+## Running tests
+
+<Steps>
+  <Step title="Run unit tests">
+    Executes all tests in `app/src/test/` on the JVM using Robolectric. No device or emulator needed.
+
+    ```bash
+    ./gradlew test
+    ```
+
+    To run tests for a specific build variant:
+
+    ```bash
+    ./gradlew testFdroidFullDebugUnitTest
+    ```
+  </Step>
+
+  <Step title="Run instrumentation tests">
+    Requires a connected device or a running emulator. Executes all tests in `app/src/androidTest/`.
+
+    ```bash
+    ./gradlew connectedAndroidTest
+    ```
+
+    <Note>
+    The test runner is `androidx.test.runner.AndroidJUnitRunner`, configured in `app/build.gradle` via `testInstrumentationRunner`.
+    </Note>
+  </Step>
+
+  <Step title="Run lint">
+    Lint is configured with `abortOnError true`. Any lint error fails the build.
+
+    ```bash
+    ./gradlew lint
+    ```
+
+    The CI workflow runs lint before assembling the APK. Fix all lint errors before opening a pull request.
+  </Step>
+
+  <Step title="Run static analysis (detekt)">
+    The project uses detekt for Kotlin static analysis, configured in `.github/detekt-config.yml`. The CI runs detekt on every push to `main` and uploads the SARIF report to GitHub code scanning.
+
+    To run detekt locally, download the CLI and run it against the source:
+
+    ```bash
+    wget -q https://github.com/detekt/detekt/releases/download/v2.0.0-alpha.1/detekt-cli-2.0.0-alpha.1-all.jar \
+      -O detekt-cli-all.jar
+
+    java -jar detekt-cli-all.jar \
+      --build-upon-default-config \
+      --config .github/detekt-config.yml \
+      --excludes '**/src/test/**,**/src/androidTest/**' \
+      --fail-on-severity Warning \
+      --analysis-mode full \
+      --api-version 2.1 \
+      --jvm-target 17 \
+      --language-version 2.1 \
+      --parallel
+    ```
+
+    <Warning>
+    Keep the `--language-version` and `--api-version` in sync with `ext.kotlin_version` in `build.gradle` (currently `2.1`).
+    </Warning>
+  </Step>
+</Steps>
+
+## CI pipeline
+
+The `android.yml` workflow runs on every push and pull request to `main`. It performs the following steps in order:
+
+1. **Checkout** the repository.
+2. **Set up JDK 17** (Temurin distribution) with Gradle caching.
+3. **Configure secrets** — writes `google-services.json` to `app/src/debug/`. If the secret is absent (e.g., in forks), the build variant automatically switches from `assembleWebsiteFullDebug` to `assembleFdroidFullDebug`.
+4. **Run lint** — `./gradlew lint`.
+5. **Assemble** the debug APK — `./gradlew assembleWebsiteFullDebug` (or the F-Droid fallback).
+
+<Note>
+Unit tests are not currently executed in the CI workflow. The CI validates that the project assembles cleanly and passes lint. Contributions that add test coverage to the CI pipeline are welcome.
+</Note>
+
+## Monthly alpha workflow
+
+The `nightly.yml` workflow runs on the 27th of each month (and can be triggered manually). It:
+
+1. Builds `assembleWebsiteFullAlpha`.
+2. Signs the APK with the alpha keystore (provided via encrypted repository secrets).
+3. Uploads the APKs as a GitHub Actions artifact (retained for 72 days).
+4. Sends a Telegram notification with the artifact URL.
+
+## Testing tips
+
+<AccordionGroup>
+  <Accordion title="Testing coroutines">
+    Use `kotlinx-coroutines-test` with `runTest` and `TestCoroutineDispatcher` (or `UnconfinedTestDispatcher` in newer coroutines versions) to control coroutine execution in unit tests. Inject dispatchers via Koin or constructor injection so tests can substitute a test dispatcher.
+  </Accordion>
+
+  <Accordion title="Testing LiveData">
+    Use `InstantTaskExecutorRule` from `androidx.arch.core:core-testing` to make LiveData deliver values synchronously on the test thread:
+
+    ```kotlin
+    @get:Rule
+    val instantTaskRule = InstantTaskExecutorRule()
+    ```
+  </Accordion>
+
+  <Accordion title="Testing Koin modules">
+    Use `KoinTestRule` (from `koin-test-junit4`) to start a Koin context for the duration of a test and inject dependencies cleanly. Always call `stopKoin()` in `@After` if not using the rule.
+  </Accordion>
+
+  <Accordion title="Mocking Android classes with Robolectric">
+    Annotate JVM tests that use Android APIs with `@RunWith(RobolectricTestRunner::class)`. Custom Robolectric shadows (e.g., `ShadowRouterStats`) live in `app/src/test/java/com/celzero/bravedns/shadows/`.
+  </Accordion>
+</AccordionGroup>

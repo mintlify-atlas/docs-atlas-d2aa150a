@@ -1,0 +1,136 @@
+---
+title: "Architecture"
+description: "How Rethink DNS + Firewall + VPN is structured — VPN service lifecycle, Go network engine, Kotlin UI, and key packages."
+keywords: ["architecture", "vpn service", "firestack", "go", "kotlin", "room", "koin", "wireguard"]
+---
+
+## High-level overview
+
+Rethink DNS + Firewall + VPN operates as an Android `VpnService`. All device traffic passes through a local VPN tunnel controlled by the app. The stack has three main layers:
+
+```
+Android apps
+     │  (all TCP/UDP traffic)
+     ▼
+BraveVPNService          ← Android VpnService; lifecycle, firewall rules, DNS policy
+     │
+     ▼
+GoVpnAdapter             ← Kotlin/Go bridge; configures and drives the Go engine
+     │
+     ▼
+firestack (Go library)   ← Packet processing, DNS resolution, WireGuard tunneling
+     │
+     ▼
+Network / upstream DNS / WireGuard peers
+```
+
+1. **`BraveVPNService`** establishes the VPN tunnel and owns the service lifecycle. It applies firewall rules, enforces DNS policy, and responds to network changes and system events.
+2. **`GoVpnAdapter`** bridges the Kotlin service layer to the native Go library. It configures tunnel options (DNS endpoints, proxy settings, WireGuard peers) and passes the tunnel file descriptor to firestack.
+3. **firestack** ([github.com/celzero/firestack](https://github.com/celzero/firestack)) is a hard fork of Jigsaw-Code/outline-go-tun2socks. It performs the actual work: reading from the TUN device, resolving DNS over HTTPS/TLS/DNSCrypt, enforcing per-app connection policy, and managing WireGuard tunnels.
+
+## Key packages
+
+### `service/`
+
+The core of the application. Contains the VPN service and all firewall/DNS decision-making logic.
+
+| Class | Role |
+|---|---|
+| `BraveVPNService` | `VpnService` subclass; manages tunnel lifetime, network callbacks, and notification |
+| `FirewallManager` | Decides whether to allow or block connections per app and rule |
+| `DomainRulesManager` | Manages domain-level allow/deny rules |
+| `VpnController` | Singleton that starts, stops, and queries VPN state from the UI |
+| `PersistentState` | `SharedPreferences`-backed configuration store (via Krate) |
+| `EventLogger` | Writes connection events to the Room database |
+
+### `net/go/`
+
+The bridge between Kotlin and the firestack Go library.
+
+| Class | Role |
+|---|---|
+| `GoVpnAdapter` | Initialises firestack, passes tunnel options, handles DNS and proxy configuration |
+
+`GoVpnAdapter` receives the `VpnService.Builder`-created TUN file descriptor from `BraveVPNService` and hands it to firestack via JNI/AAR bindings.
+
+### `database/`
+
+A Room database that persists all app data. Key entities:
+
+| Entity | Description |
+|---|---|
+| `AppInfo` | Package metadata and cached firewall rules per app |
+| `ConnectionTracker` | Per-connection log (source app, destination IP/port, allow/block decision) |
+| `DnsLog` | DNS query log with latency, resolver, and answer |
+| `ProxyEndpoint` | SOCKS5 and HTTP proxy configurations |
+| `WgConfigFiles` | WireGuard peer and interface configurations (encrypted on-device) |
+| `DnsCryptRelayEndpoint` | DNSCrypt relay (anonymised DNS) endpoints |
+
+### `ui/`
+
+Activities and Fragments for the `full` release type. Uses the Navigation component with a `ViewPager2`-based home screen. View binding is used throughout (no `findViewById`).
+
+### `wireguard/`
+
+Pure-Kotlin WireGuard configuration parsing, independent of the WireGuard Android library.
+
+| Class | Role |
+|---|---|
+| `Config` | Parses and serialises WireGuard configuration files |
+| `Peer` | Represents a WireGuard peer (public key, allowed IPs, endpoint) |
+| `WgInterface` | Represents the local interface (private key, addresses, DNS, MTU) |
+| `KeyPair` | Generates and holds Curve25519 key pairs |
+
+Configuration files are stored encrypted using `androidx.security:security-crypto`.
+
+### `rpnproxy/`
+
+Client for the Rethink Proxy Network (RPN) — a multi-party relay that hops through a serverless first hop (Cloudflare Workers) and exits through Windscribe.
+
+### `scheduler/`
+
+WorkManager-based background tasks, such as refreshing remote blocklist metadata and cleaning up stale connection log entries.
+
+### `data/`
+
+The `AppConfig` data layer. Aggregates configuration from `PersistentState` and exposes it as `LiveData` / `StateFlow` streams consumed by the service and UI.
+
+## Libraries and frameworks
+
+| Library | Purpose |
+|---|---|
+| **Koin** (`io.insert-koin:koin-android`) | Dependency injection — modules are declared in `RethinkDnsApplication` and scoped to the application and ViewModels |
+| **Room** (`androidx.room`) | Local SQLite database with Kotlin coroutines and Paging 3 support |
+| **OkHttp + Retrofit** | HTTP client for API calls (remote blocklist metadata, RPN endpoints) |
+| **firestack** (Go AAR) | All actual tunneling, DNS, and WireGuard work |
+| **kotlinx.coroutines** | Async work throughout the service and data layers |
+| **WorkManager** | Deferrable background tasks with guaranteed execution |
+| **Glide** | App icon loading in the firewall UI |
+| **Krate** | Type-safe `SharedPreferences` wrapper used in `PersistentState` |
+
+## Data flow example: an outgoing DNS query
+
+1. An app on the device sends a UDP packet to the VPN's DNS endpoint.
+2. `BraveVPNService` has established a TUN interface; the packet arrives in firestack's read loop.
+3. firestack identifies the packet as DNS, applies `DomainRulesManager` policy (allow/block/redirect), and forwards allowed queries to the configured resolver (DoH, DoT, DNSCrypt, or WireGuard DNS).
+4. The resolver response is written back through the TUN to the requesting app.
+5. firestack calls back into Kotlin to log the transaction. `EventLogger` inserts a `DnsLog` row into the Room database.
+6. The `DnsLog` LiveData/Paging source in `database/` notifies the UI, which updates the network monitor screen.
+
+## Firewall decision flow
+
+```
+Incoming connection (app UID + destination IP/port)
+        │
+        ▼
+FirewallManager.connectionAllowed()
+        │
+   ┌────┴─────┐
+blocked?     allowed?
+   │             │
+drop         GoVpnAdapter routes to
+             the appropriate upstream
+             (direct, SOCKS5, HTTP CONNECT, WireGuard)
+```
+
+Firewall rules are evaluated in this priority order: universal rules → app-specific rules → category rules → domain/IP rules.

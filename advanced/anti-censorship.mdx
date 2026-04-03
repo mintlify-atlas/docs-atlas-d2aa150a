@@ -1,0 +1,124 @@
+---
+title: "Anti-censorship"
+description: "Configure dial strategies and connection settings to bypass deep packet inspection (DPI) and censorship."
+keywords: ["anti-censorship", "DPI", "dial strategy", "split TCP", "desync", "ECH", "censorship circumvention"]
+---
+
+Rethink implements multiple **dial strategies** — ways of establishing TCP connections — to defeat deep packet inspection (DPI) and censorship filters used by ISPs and governments.
+
+<Note>
+Rethink is not an anonymity tool. These features help with censorship circumvention but do not protect your identity.
+</Note>
+
+Combined with **Encrypted Client Hello (ECH)** and **DNS-over-HTTPS**, the strategies on this page defeat most censorship methods without needing a VPN exit node.
+
+## Access anti-censorship settings
+
+Open the app and navigate to **Settings → Anti-censorship**.
+
+---
+
+## Dial strategies
+
+A dial strategy controls how Rethink initiates TCP connections. Choose the one that works best on your network.
+
+<AccordionGroup>
+  <Accordion title="Auto (default)">
+    **Split Auto** tries connection-splitting strategies automatically and falls back gracefully. This is the recommended setting for most users.
+
+    When Auto is selected, the retry strategy defaults to **Retry with split** — failed plain connections are retried using a split approach.
+  </Accordion>
+
+  <Accordion title="Split TCP">
+    Splits the first TCP segment so that DPI filters cannot read the full SNI (Server Name Indication) in one packet. Effective against middleboxes that inspect the initial handshake.
+  </Accordion>
+
+  <Accordion title="Split TCP or TLS">
+    Applies segment splitting to both plain TCP connections and TLS handshakes. Use this if Split TCP alone does not bypass your network's DPI.
+  </Accordion>
+
+  <Accordion title="Desync">
+    Sends a deliberately malformed or out-of-order packet to confuse stateful DPI engines. This technique is more aggressive than splitting.
+
+    <Warning>
+    Desync requires Android 12 or higher (network engine version 4.12+). The option is disabled automatically on older Android versions.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Never split">
+    Disables all splitting and desync. Connections are made normally. Use this if you are not on a censored network and want to reduce overhead.
+
+    When this mode is selected, the retry strategy is forced to **Never retry** — failed connections are not retried with a split.
+  </Accordion>
+
+  <Accordion title="TCP proxy (SE proxy)">
+    Routes connections through an automatically selected proxy endpoint to bypass censorship. Internally uses the same dial strategy as Auto but enables an additional proxy layer.
+
+    This option sets `autoProxyEnabled` and defaults to the **Retry with split** retry strategy.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Retry strategy
+
+The retry strategy controls what Rethink does when a connection attempt fails.
+
+<AccordionGroup>
+  <Accordion title="Retry with split (default for Auto and TCP proxy)">
+    If a plain connection fails, immediately retry using a split strategy. This provides the best success rate on censored networks with minimal delay.
+  </Accordion>
+
+  <Accordion title="Retry after split">
+    First tries a split connection; if that also fails, retries with a plain connection. Useful when splitting itself causes issues on some networks.
+  </Accordion>
+
+  <Accordion title="Never retry">
+    Failed connections are not retried. This is forced when the **Never split** dial strategy is selected.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Additional connection settings
+
+These settings are available under **Settings → Anti-censorship** or **Settings → Advanced**.
+
+### Endpoint independence
+
+When enabled, Rethink treats each UDP destination as independent for NAT traversal purposes. This improves compatibility with some networks that use strict NAT.
+
+Stored as `endpoint_independence` in app preferences.
+
+### TCP keep-alive
+
+Sends periodic keep-alive probes on idle TCP connections to prevent them from being dropped by stateful firewalls or NAT devices.
+
+Stored as `tcp_keep_alive` in app preferences.
+
+### Dial timeout
+
+Sets a custom connection timeout in seconds. A value of `0` uses the system default. Increase this on high-latency or congested networks.
+
+Stored as `dial_timeout_sec` in app preferences.
+
+### Parallel auto-dials
+
+When enabled, Rethink dials multiple candidate connections in parallel and uses the first one that succeeds. This reduces latency at the cost of slightly higher network usage.
+
+Stored as `auto_dials_parallel` in app preferences.
+
+---
+
+## How ECH and DoH defeat censorship
+
+Most DPI-based censorship works by reading the **SNI** field in TLS handshakes or inspecting DNS queries. Rethink addresses both:
+
+- **DNS-over-HTTPS (DoH)** encrypts DNS queries so ISPs cannot see which domain you are resolving.
+- **Encrypted Client Hello (ECH)** encrypts the SNI in the TLS handshake, hiding the destination hostname from middleboxes.
+
+Together, DoH + ECH remove the two main signals DPI relies on. The dial strategies above add an additional layer by making it harder for stateful filters to correlate packets even when ECH is not yet supported by the remote server.
+
+<Tip>
+Set your DNS resolver to a DoH endpoint (such as `https://sky.rethinkdns.com/`) and keep the dial strategy on **Auto** for the best balance of compatibility and censorship resistance.
+</Tip>

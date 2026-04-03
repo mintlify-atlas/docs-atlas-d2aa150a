@@ -1,0 +1,131 @@
+---
+title: 'Custom DNS rules'
+description: 'Block or allow specific domains globally or per app using custom DNS rules with wildcard support.'
+keywords: ['custom rules', 'domain rules', 'block domain', 'trust domain', 'wildcard', 'per-app dns']
+---
+
+Custom DNS rules let you override blocklist decisions for individual domains. You can block a domain that your active blocklists miss, or trust a domain so it bypasses blocklist checks entirely — globally or for a specific app.
+
+## Rule types
+
+There are two rule actions:
+
+| Action | Effect |
+|---|---|
+| **Block** | DNS resolution is denied. The app receives no answer for the query. |
+| **Trust** | DNS resolution is always allowed. The domain bypasses all active blocklists. |
+
+A third state, **No rule**, removes any existing rule for the domain and falls back to normal blocklist behaviour.
+
+## Scope
+
+Rules can be scoped to:
+
+- **All apps** — the rule applies to every app on the device (universal rule).
+- **A specific app** — the rule applies only to queries from that app's UID.
+
+App-specific rules take precedence over universal rules for the same domain.
+
+## How rules are evaluated
+
+Internally, `DomainRulesManager` stores rules in a [RadixTree](https://github.com/celzero/firestack) — a trie structure that supports fast longest-prefix matching. When a DNS query arrives:
+
+1. The domain is looked up exactly in the trie.
+2. If no exact match is found, the trie performs a wildcard (prefix) match.
+3. The matched rule's action (block or trust) is returned.
+4. Trusted domains bypass blocklist checks entirely; blocked domains receive no DNS answer.
+
+## Adding a custom rule
+
+<Steps>
+  <Step title="Open Custom rules">
+    Tap **DNS** in the bottom navigation bar, then tap **Custom rules**.
+  </Step>
+  <Step title="Tap the add button">
+    Tap the **+** button in the bottom-right corner of the screen.
+  </Step>
+  <Step title="Enter the domain">
+    Type the domain or wildcard pattern in the input field. The app automatically selects the **Wildcard** chip if your input starts with `*` or `.`.
+
+    ```
+    example.com          # exact domain
+    *.example.com        # all subdomains of example.com
+    *.social             # entire .social TLD
+    ```
+  </Step>
+  <Step title="Choose domain or wildcard type">
+    Select **Domain** for an exact match or **Wildcard** for prefix matching. Both types support the same block/trust actions.
+  </Step>
+  <Step title="Select the action">
+    Tap **Block** or **Trust** to set what happens when the domain is queried.
+  </Step>
+  <Step title="Save the rule">
+    Tap **Add**. The rule is stored immediately and takes effect for all future queries.
+  </Step>
+</Steps>
+
+<Note>
+Rules created from the global Custom rules screen apply to all apps. To create a rule for one specific app, navigate to that app's detail page in the **Firewall** tab and open its custom rules from there.
+</Note>
+
+## Wildcard syntax
+
+<AccordionGroup>
+  <Accordion title="Block all subdomains of a domain">
+    ```
+    *.example.com
+    ```
+    Blocks `mail.example.com`, `cdn.example.com`, `api.example.com`, and any other subdomain. The apex domain `example.com` itself is not matched.
+  </Accordion>
+
+  <Accordion title="Block an entire TLD">
+    ```
+    *.ru
+    *.tk
+    *.social
+    ```
+    Blocks every domain under the specified top-level domain. Use with care — this will block legitimate sites as well.
+  </Accordion>
+
+  <Accordion title="Block a multi-level domain and all its subdomains">
+    ```
+    *.ads.example.com
+    ```
+    Matches `tracker.ads.example.com` and `pixel.ads.example.com` but not `example.com` or `api.example.com`.
+  </Accordion>
+
+  <Accordion title="Exact domain (no wildcard)">
+    ```
+    example.com
+    ```
+    Matches only the exact domain `example.com`. Subdomains such as `www.example.com` are not affected.
+  </Accordion>
+
+  <Accordion title="Wildcard with hyphenated domains">
+    ```
+    *.do-main.com
+    ```
+    Wildcards work with domains containing hyphens. The pattern follows [RFC 1035](https://tools.ietf.org/html/rfc1035#section-2.3.4) naming rules.
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+Wildcards use the `*.` prefix only. Patterns like `google.*` (wildcard TLD) are not supported.
+</Warning>
+
+## Trusted domains and blocklists
+
+Domains marked as **Trust** are added to an internal trusted set. Any query matching a trusted domain skips all blocklist evaluation and is always resolved, regardless of which blocklists are active. This is useful when a legitimate domain is incorrectly listed in one of your blocklists (a false positive).
+
+<Tip>
+If a site you need is being blocked by your current blocklists, add it as a **Trust** rule rather than disabling the entire blocklist.
+</Tip>
+
+## Managing existing rules
+
+In the **Custom rules** screen you can:
+
+- **Search** rules by domain name using the search bar.
+- **Edit** a rule by tapping it and changing the action or domain.
+- **Delete** individual rules by long-pressing or using the delete icon on each entry.
+- **Delete all rules** using the delete icon in the toolbar (applies to the current scope — all apps or per-app).

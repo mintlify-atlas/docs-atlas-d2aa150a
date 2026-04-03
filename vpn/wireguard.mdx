@@ -1,0 +1,131 @@
+---
+title: "WireGuard"
+description: "Add WireGuard configs via QR code or .conf file, understand the config format, chain tunnels with hops, and manage multiple active configs."
+---
+
+Rethink includes a full WireGuard client backed by [Firestack](https://github.com/celzero/firestack). You can add multiple WireGuard configurations, activate them independently, and chain them together with the hop feature.
+
+## Adding a WireGuard config
+
+<Steps>
+  <Step title="Open the proxy settings">
+    From the home screen, tap **Proxy** (or navigate to **Settings → Proxy**). Tap the **WireGuard** row to open the WireGuard config list.
+  </Step>
+  <Step title="Tap the add button">
+    Tap the **+** floating action button in the bottom-right corner. Three options expand: **Create**, **Import file**, and **Scan QR code**.
+  </Step>
+  <Step title="Choose an import method">
+    <Tabs>
+      <Tab title="Import .conf file">
+        Tap **Import file**. A system file picker opens — select any `.conf` file or an image file containing a WireGuard QR code. Rethink parses the file using `QrCodeFromFileScanner` (backed by `zxing-android-embedded`) if it is an image, or reads it directly as a WireGuard config text file.
+      </Tab>
+      <Tab title="Scan QR code">
+        Tap **Scan QR code**. The camera opens using `zxing-android-embedded`'s `ScanContract`. Point it at the QR code your VPN provider displays. The config is imported immediately on a successful scan.
+      </Tab>
+      <Tab title="Create manually">
+        Tap **Create**. A text editor opens where you can type or paste the config directly.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Activate the config">
+    After import, the config appears in the list. Toggle the switch next to it to activate it. Multiple configs can be active at the same time.
+  </Step>
+</Steps>
+
+<Note>
+Config files are stored encrypted on-device using `androidx.security:security-crypto` (Android Keystore-backed encryption). The plaintext private key is never written to unencrypted storage.
+</Note>
+
+## Config file format
+
+Rethink uses the standard `wg-quick` config format. A typical config has one `[Interface]` section and one or more `[Peer]` sections.
+
+```ini wg0.conf
+[Interface]
+PrivateKey = KBdV2Iv+poXZkCOZukSo30modVHqyO5+GCdfhP4n40I=
+Address = 100.80.213.126/32
+DNS = 10.255.255.3
+
+[Peer]
+PublicKey = nfFRpFZ0ZXWVoz8C4gP5ti7V1snFT1gV8EcIxTWJtB4=
+PresharedKey = VQoBVQxMmgttgGh9JCBwOPiwnFYV6/Py1tRi/f38DEI=
+Endpoint = yul-359-wg.whiskergalaxy.com:443
+AllowedIPs = 0.0.0.0/0, ::/0
+```
+
+### Interface section fields
+
+| Field | Required | Description |
+|---|---|---|
+| `PrivateKey` | Yes | Base64-encoded private key for this interface. Rethink derives the public key from it automatically. |
+| `Address` | Yes | IP address (with prefix length) assigned to the interface, e.g. `10.0.0.2/32`. |
+| `DNS` | No | Comma-separated DNS servers or search domains used when this config is active. |
+| `ListenPort` | No | UDP port to listen on. Omit to use a random port. |
+| `MTU` | No | MTU for the tunnel interface. Defaults to automatic. |
+
+### Peer section fields
+
+| Field | Required | Description |
+|---|---|---|
+| `PublicKey` | Yes | Base64-encoded public key of the remote peer. |
+| `Endpoint` | No | `host:port` of the remote WireGuard server. |
+| `AllowedIPs` | No | CIDR ranges routed through this peer. Use `0.0.0.0/0, ::/0` to route all traffic. |
+| `PresharedKey` | No | Optional 32-byte pre-shared key for post-quantum resistance. |
+| `PersistentKeepalive` | No | Keepalive interval in seconds. Useful when behind NAT. |
+
+<Tip>
+Most VPN providers offer a one-click WireGuard config download or QR code. You do not need to fill in fields manually.
+</Tip>
+
+## AmneziaWG support
+
+Rethink supports [AmneziaWG](https://github.com/amnezia-vpn/amnezia-wg), a WireGuard fork that adds obfuscation parameters to resist deep packet inspection. If your config includes any of the Amnezia-specific fields (`JC`, `JMin`, `JMax`, `S1`, `S2`, `H1`–`H4`), Rethink automatically uses the Amnezia code path.
+
+## Enabling and disabling configs
+
+Each config in the list has an individual toggle. You can:
+
+- **Enable a config** — toggle it on. It starts routing traffic immediately if the VPN is active.
+- **Disable a config** — toggle it off. Traffic previously going through it falls back to the default route.
+- **Enable multiple configs** — all active configs run in parallel. Use split-tunneling to assign apps to specific ones.
+
+<Warning>
+If a config is set as a "catch-all" (routes all traffic) you cannot disable it while other configs are also active. Rethink will show an error message to prevent an unrouted state.
+</Warning>
+
+## WireGuard hops (tunnel chaining)
+
+A **hop** chains two WireGuard configs together: traffic that exits the first tunnel is re-encapsulated and sent through a second tunnel before reaching the internet.
+
+This is managed by `WgHopManager`, which stores `(src, hop)` pairs in a `WgHopMap` database table.
+
+```
+Your device → [WireGuard Config A] → [WireGuard Config B] → Internet
+```
+
+To set up a hop:
+
+<Steps>
+  <Step title="Open the config detail screen">
+    Tap the name of the source WireGuard config (Config A) in the list.
+  </Step>
+  <Step title="Tap Hop">
+    Tap the **Hop** option. A dialog shows all configs eligible to serve as the second hop.
+  </Step>
+  <Step title="Select the hop config">
+    Select Config B. Rethink validates that the chain is not circular and that Config B is not already acting as a source in another hop. Tap **Apply**.
+  </Step>
+</Steps>
+
+<Note>
+A config that is already acting as a hop target (Config B in the chain) cannot be used as a source in a separate hop. This prevents routing loops.
+</Note>
+
+## One-WireGuard mode
+
+The WireGuard screen has two view modes, toggled by buttons at the top:
+
+- **One WireGuard** — only one config can be active at a time. Simpler interface, suitable for basic VPN use.
+- **General** — multiple configs can be active simultaneously. Required for split-tunneling across multiple WireGuard upstreams.
+
+Rethink switches to the **General** view automatically if more than one config is active.

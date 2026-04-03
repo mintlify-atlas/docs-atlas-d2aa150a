@@ -1,0 +1,93 @@
+---
+title: "Backup and restore"
+description: "Export and import a full snapshot of your Rethink settings, firewall rules, DNS config, and WireGuard tunnels."
+keywords: ["backup", "restore", "export", "import", "wireguard", "settings", "firewall rules"]
+---
+
+Rethink supports full backup and restore of your configuration. A backup captures everything needed to reproduce your setup on a new device or after a reinstall.
+
+---
+
+## What is included in a backup
+
+| Item | Details |
+|------|---------|
+| **App preferences** | All settings (dial strategy, firewall rules, DNS config, proxy settings, etc.) stored in shared preferences |
+| **Firewall rules** | Per-app rules, universal rules, domain rules, and IP rules from the app database |
+| **DNS settings** | Resolver selection, blocklist stamps, and custom DNS rules |
+| **WireGuard configs** | All tunnel configurations, stored in encrypted form |
+| **Blocklist settings** | Remote and on-device blocklist timestamps and selections |
+| **Proxy configuration** | SOCKS5, HTTP, and Orbot proxy settings |
+
+The backup is saved as a `.rbk` file (a ZIP archive with a custom extension). The file name is formatted as `Rethink_YYMMDDHHMMSS.rbk`.
+
+<Warning>
+WireGuard private keys are read from encrypted storage during backup and written into the archive as plaintext config files (`.conf`). Store your backup file securely and do not share it.
+</Warning>
+
+---
+
+## Create a backup
+
+<Steps>
+  <Step title="Open backup settings">
+    Go to **Settings → Backup & Restore** and tap **Backup**.
+  </Step>
+  <Step title="Choose a save location">
+    A file picker opens. Navigate to a folder where you want to save the backup — local storage, an SD card, or a cloud-synced folder all work. Confirm the save location.
+  </Step>
+  <Step title="Wait for the backup to complete">
+    Rethink temporarily stops the VPN, exports your data, and restarts the VPN automatically. The backup typically takes a few seconds.
+  </Step>
+  <Step title="Confirm the file was saved">
+    The app confirms when the backup is complete. You will find a `Rethink_YYMMDDHHMMSS.rbk` file at the location you chose.
+  </Step>
+</Steps>
+
+<Tip>
+Back up before major changes — switching DNS resolvers, editing large firewall rule sets, or adding new WireGuard tunnels — so you can roll back if something goes wrong.
+</Tip>
+
+---
+
+## Restore from a backup
+
+<Steps>
+  <Step title="Open restore settings">
+    Go to **Settings → Backup & Restore** and tap **Restore**.
+  </Step>
+  <Step title="Select the backup file">
+    Use the file picker to locate your `.rbk` backup file.
+  </Step>
+  <Step title="Wait for restore to complete">
+    Rethink stops the VPN, validates the backup file, restores preferences and databases, re-imports WireGuard configs, and then restarts the VPN.
+  </Step>
+  <Step title="Restart the app">
+    After restore completes, the app may prompt you to restart. Close and reopen Rethink to ensure all restored settings are applied correctly.
+  </Step>
+</Steps>
+
+---
+
+## WireGuard configs and encryption
+
+WireGuard configurations — including private keys — are stored on device using `androidx.security:security-crypto` (Android Keystore-backed encryption). During backup, each config is decrypted and written to the archive as a standard `.conf` file inside a `wireguard/` directory.
+
+On restore, the `.conf` files are copied to a temporary directory (`temp_wireguard/`) and re-encrypted using the device's Keystore before being moved to their final location.
+
+<Info>
+Because WireGuard configs are re-encrypted with the receiving device's Keystore, restoring a backup to a **different device** will work correctly — the configs will be protected by the new device's key material after restore.
+</Info>
+
+If WireGuard restore fails (for example, the config files are missing or corrupt), Rethink clears the WireGuard database entries automatically so you are not left with broken tunnel references. Re-add your WireGuard tunnels manually after restore in this case.
+
+---
+
+## Backup compatibility
+
+Rethink validates backup files before restoring them. A backup is accepted if:
+
+- The app version stored in the backup is at least version 24
+- The backup's app version is not newer than the currently installed app
+
+Backups from significantly older versions of Rethink may not be compatible. If restore fails with a validation error, the backup file may have been created with a version that is too old or too new.

@@ -1,0 +1,132 @@
+---
+title: "Universal firewall rules"
+description: "Global toggles that apply to every app unless the app has Bypass universal firewall enabled."
+keywords: ["universal firewall", "global rules", "screen off", "background", "UDP", "new apps", "lockdown", "metered", "HTTP"]
+---
+
+Universal rules are device-wide toggles. When enabled, they apply to every app simultaneously without requiring you to configure each app individually. An app can opt out of universal rules by enabling **Bypass universal firewall** in its per-app settings.
+
+## Navigating to universal rules
+
+<Steps>
+  <Step title="Open Firewall">
+    From the Rethink home screen, tap **Firewall**.
+  </Step>
+  <Step title="Open universal settings">
+    Tap the **Universal** tab or the settings icon in the firewall screen to open `UniversalFirewallSettingsActivity`.
+  </Step>
+  <Step title="Toggle rules">
+    Each rule is an independent toggle. Changes apply immediately to all new connections.
+  </Step>
+</Steps>
+
+The screen also shows a bar chart of how many connections each rule has blocked recently, so you can see which rules are most active.
+
+## Available rules
+
+<AccordionGroup>
+  <Accordion title="Block when device is locked">
+    **Setting:** `blockWhenDeviceLocked` (stored via `persistentState.setBlockWhenDeviceLocked()`)
+
+    **FirewallRuleset rule:** `Rule #3`
+
+    Blocks all connections for all apps when the device's keyguard is active (screen locked). Apps that are already running in the foreground when the user locks the device are also blocked.
+
+    Enable this to prevent apps from communicating while the device is in your pocket or bag. An app with **Bypass universal firewall** set will still be allowed through.
+  </Accordion>
+  <Accordion title="Block background connections">
+    **Setting:** `blockAppWhenBackground` (stored via `persistentState.setBlockAppWhenBackground()`)
+
+    **FirewallRuleset rule:** `Rule #4`
+
+    Blocks connections for any app that is not currently in the foreground. Rethink uses Android's Accessibility Service to detect foreground state accurately.
+
+    <Warning>
+    Enabling this rule requires Rethink's Accessibility Service to be active. If the service is not running, the toggle is automatically disabled. You will be prompted to open Android's **Accessibility settings** to enable it.
+    </Warning>
+
+    This is one of the most effective rules for stopping background data collection and telemetry. Per-app, you can grant exemptions via `backgroundAllowed` on individual apps.
+  </Accordion>
+  <Accordion title="Block metered connections">
+    **Setting:** `blockMeteredConnections` (stored via `persistentState.setBlockMeteredConnections()`)
+
+    **FirewallRuleset rule:** `Rule #1F`
+
+    Blocks all connections made over metered networks (cellular data) for every app. Apps that need mobile data access despite this rule must either have **Bypass universal firewall** enabled or have their per-app connection status set to **Block on WiFi** (which implicitly allows metered connections).
+
+    Enable this when you want to enforce a strict Wi-Fi-only policy across the entire device.
+  </Accordion>
+  <Accordion title="Block newly installed apps">
+    **Setting:** `blockNewlyInstalledApp` (stored via `persistentState.setBlockNewlyInstalledApp()`)
+
+    **FirewallRuleset rule:** `Rule #1B`
+
+    Any app installed after this toggle is enabled is blocked by default until you explicitly review and allow it in the per-app firewall list.
+
+    <Tip>
+    This is the recommended setting for security-conscious users. It prevents newly installed apps from phoning home before you have had a chance to audit their network behaviour.
+    </Tip>
+  </Accordion>
+  <Accordion title="Block UDP traffic">
+    **Setting:** `udpBlocked` (stored via `persistentState.setUdpBlocked()`)
+
+    **FirewallRuleset rule:** `Rule #6`
+
+    Drops all UDP packets for all apps. TCP connections are unaffected.
+
+    UDP is used by QUIC (HTTP/3), many real-time protocols (video calls, gaming), and DNS-over-UDP. Blocking UDP forces apps to fall back to TCP where possible, but may break apps that rely heavily on UDP, including some VoIP and video-conferencing apps.
+  </Accordion>
+  <Accordion title="Block unknown connections">
+    **Setting:** `blockUnknownConnections` (stored via `persistentState.setBlockUnknownConnections()`)
+
+    **FirewallRuleset rule:** `Rule #5`
+
+    Blocks connections from UIDs that Rethink cannot attribute to a known installed app. On Android, certain system-level sockets and kernel components may not map to a user-visible app. This rule drops those connections.
+  </Accordion>
+  <Accordion title="Block plain HTTP connections">
+    **Setting:** `blockHttpConnections` (stored via `persistentState.setBlockHttpConnections()`)
+
+    **FirewallRuleset rule:** `Rule #10`
+
+    Drops unencrypted HTTP connections (destination port 80 and similar). HTTPS connections are unaffected.
+
+    Enable this to enforce a strict HTTPS-only policy and prevent apps from sending sensitive data over plaintext HTTP.
+  </Accordion>
+  <Accordion title="Disallow DNS bypass">
+    **Setting:** `disallowDnsBypass` (stored via `persistentState.setDisallowDnsBypass()`)
+
+    **FirewallRuleset rule:** `Rule #7`
+
+    Blocks connections to external DNS resolvers other than the one Rethink is configured to use. This prevents apps from bypassing Rethink's DNS filtering by hardcoding their own DNS server addresses (e.g., `8.8.8.8:53`).
+  </Accordion>
+  <Accordion title="Universal lockdown">
+    **Setting:** `universalLockdown` (stored via `persistentState.setUniversalLockdown()`)
+
+    **FirewallRuleset rule:** `Rule #11`
+
+    Blocks all network connections for all apps on the device. This is an emergency kill-switch. No per-app setting, including **Bypass universal firewall**, overrides it.
+
+    <Warning>
+    Universal lockdown cuts off all internet access device-wide, including Rethink's own DNS resolver. Use only when you need to completely isolate the device from the network.
+    </Warning>
+  </Accordion>
+</AccordionGroup>
+
+## Interaction with per-app bypass
+
+The table below summarises how universal rules and the per-app **Bypass universal firewall** setting interact.
+
+| App firewall status | Universal rule active | Result |
+|---|---|---|
+| `NONE` | Yes | Universal rule applies — connection may be blocked |
+| `BYPASS_UNIVERSAL` | Yes | Universal rule is skipped — per-app connection status governs |
+| `ISOLATE` | Any | Always blocked — lockdown overrides everything |
+| `BYPASS_UNIVERSAL` | Universal lockdown | Still blocked — universal lockdown cannot be bypassed |
+
+<Note>
+Per-app `backgroundAllowed` and `screenOffAllowed` flags grant selective exemptions from the background blocking and device-locked universal rules respectively. They do not bypass other universal rules like UDP blocking or metered blocking.
+</Note>
+
+## Statistics
+
+Each universal rule row on the settings screen shows a progress bar and a count of how many connections it has blocked. Tapping a row opens the **Network monitor** filtered to that rule, so you can inspect which apps and destinations were affected.

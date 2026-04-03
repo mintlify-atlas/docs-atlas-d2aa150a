@@ -1,80 +1,91 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick start"
+description: "Get Rethink DNS + Firewall + VPN installed and protecting your traffic in minutes."
 ---
 
-## Get started in three steps
+Rethink works as an Android VPN service — no root required. Once you start it, all DNS queries and network connections from every app on your device pass through the tunnel, where your configured rules apply.
 
-Get your documentation site running locally and make your first customization.
+<Info>
+  Rethink requires Android 6.0 (API 23) or higher.
+</Info>
 
-### Step 1: Set up your local environment
+## Get protected
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Steps>
+  <Step title="Install the app">
+    Download Rethink from your preferred source. The fastest path is [Google Play](https://play.google.com/store/apps/details?id=com.celzero.bravedns) or [F-Droid](https://f-droid.org/packages/com.celzero.bravedns/) (de-Googled build).
 
-### Step 2: Deploy your changes
+    See [Installation](/installation) for all download options, including direct APK and Obtainium.
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+  <Step title="Complete the welcome screens">
+    On first launch, Rethink shows a short onboarding flow (four slides). Swipe through or tap **Next** on each screen, then tap **Got it** on the last one to reach the home screen.
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Grant VPN permission">
+    Tap the power button on the home screen. Android will show a system dialog:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    > "Rethink wants to set up a VPN connection that allows it to monitor network traffic."
 
-### Step 3: Go live
+    Tap **OK** to grant the permission. You only need to do this once.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Warning>
+      If you have another VPN app active, Android will ask you to disconnect it first. Only one VPN service can run at a time.
+    </Warning>
+  </Step>
+
+  <Step title="Start the VPN">
+    After granting permission the tunnel starts immediately. A key icon appears in your status bar, confirming the VPN is active.
+
+    The default DNS resolver is **Rethink DNS** at `sky.rethinkdns.com/rs` — a malware and ad-blocking DNS-over-HTTPS resolver deployed to 300+ locations via Cloudflare Workers.
+  </Step>
+
+  <Step title="Verify protection">
+    Open any app and browse normally. To confirm the tunnel is working:
+
+    1. Pull down the notification shade — you will see a persistent Rethink notification showing the VPN is running.
+    2. Open Rethink and check the home screen. The connection counter increments as apps make network requests.
+    3. Tap **Network logs** (or the logs icon) to see live DNS queries and connections being intercepted.
+  </Step>
+</Steps>
+
+## Quick settings tile
+
+Rethink adds a quick settings tile so you can toggle the VPN without opening the app.
+
+1. Pull down the notification shade twice to reveal the full quick settings panel.
+2. Tap the edit / pencil icon to enter tile editing mode.
+3. Find **Rethink** in the list of available tiles and drag it to your active tiles.
+4. Tap the **Rethink** tile to start or stop the VPN from anywhere.
+
+## Always-on VPN and lockdown mode
+
+Android supports two system-level options for keeping your VPN active. Both are available in **Settings → Network → VPN → Rethink** (exact path varies by device).
+
+| Option | What it does |
+|--------|-------------|
+| **Always-on VPN** | Android automatically (re)starts Rethink after a reboot or if the service stops unexpectedly. |
+| **Block connections without VPN** (lockdown mode) | All network traffic is dropped if the VPN is not active. Prevents accidental exposure when Rethink is stopped. |
+
+<Tip>
+  Enable **Always-on VPN** for day-to-day use. Enable **Block connections without VPN** only if you want strict guarantees — it will cut off internet access any time Rethink is paused or restarting.
+</Tip>
+
+Rethink declares both `SUPPORTS_ALWAYS_ON` and `SUPPORTS_LOCKDOWN` in its VPN service manifest, so both options are fully supported.
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="VPN & proxies" icon="shield" href="/vpn/overview">
+    Configure WireGuard tunnels, SOCKS5/HTTP proxies, and split-tunneling.
+  </Card>
+  <Card title="DNS" icon="globe" href="/dns/overview">
+    Switch resolvers, enable blocklists, and write custom DNS rules.
+  </Card>
+  <Card title="Firewall" icon="fire" href="/firewall/overview">
+    Block apps by network type, screen state, and more.
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Review all download options and how to verify APK signatures.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

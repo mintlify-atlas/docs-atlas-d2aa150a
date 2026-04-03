@@ -1,0 +1,130 @@
+---
+title: "Per-app firewall rules"
+description: "Control internet access for individual apps using connection type, background state, lockdown, and temporary allow."
+keywords: ["per-app", "firewall", "WiFi", "mobile data", "background", "lockdown", "bypass", "exclude VPN", "AppInfo"]
+---
+
+Rethink stores firewall settings for every installed app in the `AppInfo` database table. Each app has two orthogonal dimensions of control: a **firewall status** (the app-level mode) and a **connection status** (the connection-type restriction). These combine to produce the final allow/block decision for every outgoing connection.
+
+## Navigating to an app's settings
+
+<Steps>
+  <Step title="Open the app list">
+    From the Rethink home screen, tap **Firewall**. You see a scrollable list of every installed app.
+  </Step>
+  <Step title="Filter or search">
+    Use the search bar to find an app by name, or tap the filter icon to narrow by category (Social, Games, Utility, Productivity, and so on).
+  </Step>
+  <Step title="Tap the app row">
+    Tap any app to open its firewall settings sheet.
+  </Step>
+  <Step title="Adjust the toggles">
+    Enable or disable any combination of the rules described below. Changes take effect immediately for new connections.
+  </Step>
+</Steps>
+
+## Connection status — which network types to block
+
+The `connectionStatus` field on `AppInfo` controls which network types the app can use.
+
+<AccordionGroup>
+  <Accordion title="Allow (default)">
+    The app can connect over any network type. This is the default for all newly tracked apps. Stored as `ConnectionStatus.ALLOW` (id `3`).
+  </Accordion>
+  <Accordion title="Block on WiFi">
+    Connections on unmetered networks (Wi-Fi, Ethernet) are dropped. The app can still use mobile data. Stored as `ConnectionStatus.UNMETERED` (id `1`).
+
+    Use this for apps you want to restrict to mobile data only, for example to prevent large background syncs on home Wi-Fi.
+  </Accordion>
+  <Accordion title="Block on mobile data">
+    Connections on metered networks (cellular) are dropped. The app can still use Wi-Fi. Stored as `ConnectionStatus.METERED` (id `2`).
+
+    Use this to prevent unexpected mobile data usage by apps you only want to use at home.
+  </Accordion>
+  <Accordion title="Block on all connections">
+    All connections are dropped regardless of network type. Stored as `ConnectionStatus.BOTH` (id `0`).
+
+    This is the equivalent of revoking internet access for the app entirely.
+  </Accordion>
+</AccordionGroup>
+
+## Firewall status — app-level mode
+
+The `firewallStatus` field on `AppInfo` selects one of several special modes. When `firewallStatus` is `NONE` (id `5`), only the connection status above applies.
+
+<AccordionGroup>
+  <Accordion title="None (default)">
+    No special mode. The connection status rules apply normally. Stored as `FirewallStatus.NONE` (id `5`).
+  </Accordion>
+  <Accordion title="Bypass universal firewall">
+    The app is exempt from all universal (global) firewall rules. Per-app connection status rules still apply. Stored as `FirewallStatus.BYPASS_UNIVERSAL` (id `2`).
+
+    Use this for apps that must stay connected even when global rules like "block when screen off" are active — for example, a home automation app or a messaging client you need to receive notifications from at all times.
+  </Accordion>
+  <Accordion title="Exclude from VPN">
+    The app's traffic bypasses Rethink's VPN tunnel entirely and goes directly through the system network stack. No firewall rules, DNS filtering, or proxying apply. Stored as `FirewallStatus.EXCLUDE` (id `3`).
+
+    <Warning>
+    Excluding an app from the VPN means Rethink cannot log, filter, or proxy any of its connections. Use sparingly and only for apps that are incompatible with VPN-based routing, such as other VPN apps or certain enterprise apps.
+    </Warning>
+  </Accordion>
+  <Accordion title="Lockdown (isolate)">
+    All network connections are blocked regardless of connection status or any other rule, including bypass settings. Stored as `FirewallStatus.ISOLATE` (id `4`).
+
+    When you enable lockdown, Rethink also closes any existing open connections for the app immediately.
+
+    Use this to completely cut off an app from the network without uninstalling it.
+  </Accordion>
+  <Accordion title="Bypass DNS + firewall">
+    The app bypasses both DNS-level filtering and firewall rules. It can reach any destination even if that destination is on a blocklist. Stored as `FirewallStatus.BYPASS_DNS_FIREWALL` (id `7`).
+
+    Use this only for fully trusted apps that need unrestricted access, for example a DNS client or network diagnostics tool.
+  </Accordion>
+</AccordionGroup>
+
+## Background and screen-off exceptions
+
+Two additional per-app boolean flags on `AppInfo` grant fine-grained exemptions:
+
+| Field | What it controls |
+|---|---|
+| `backgroundAllowed` | When `true`, this app is exempt from the universal "block background connections" rule |
+| `screenOffAllowed` | When `true`, this app can connect even when the screen is off, regardless of the universal screen-off rule |
+
+These are separate from `firewallStatus`. They let you grant selective exemptions without fully bypassing all universal rules.
+
+## App categories for bulk rule application
+
+Rethink reads the `appCategory` field from the Play Store metadata for each app (Social, Games, Utility, Productivity, and so on). You can apply a firewall rule to an entire category at once from the app list's filter / bulk-action menu. Individual app overrides always take precedence over category-level actions.
+
+## Temporary allow
+
+You can grant an app a timed internet access pass without permanently changing its rules.
+
+<Steps>
+  <Step title="Open the app's firewall settings">
+    Tap the app in the **Firewall** app list.
+  </Step>
+  <Step title="Tap Temporary allow">
+    Toggle **Temporary allow** on. The default duration is 15 minutes.
+  </Step>
+  <Step title="Wait for expiry">
+    After the timer expires, the app reverts automatically to its previous firewall status. Rethink stores the expiry time in `AppInfo.tempAllowExpiryTime` and enforces it with a background `WorkManager` job.
+  </Step>
+</Steps>
+
+<Tip>
+Temporary allow is useful when you need an app to sync once — for example, to download a map or push a backup — without permanently relaxing its firewall rules.
+</Tip>
+
+## Rule precedence summary
+
+When Rethink evaluates whether to allow or block a connection, it checks in this order:
+
+1. **Lockdown (`ISOLATE`)** — always blocks, no exceptions.
+2. **Temporary allow** — overrides block rules for the duration of the timer.
+3. **Exclude from VPN (`EXCLUDE`)** — traffic leaves the VPN tunnel; no further checks.
+4. **Bypass DNS + firewall (`BYPASS_DNS_FIREWALL`)** — skips both DNS and firewall enforcement.
+5. **Bypass universal firewall (`BYPASS_UNIVERSAL`)** — skips universal rules, applies connection status.
+6. **Connection status** — blocks based on network type (WiFi / metered / both).
+7. **Universal rules** — applied last if the app has no bypass.

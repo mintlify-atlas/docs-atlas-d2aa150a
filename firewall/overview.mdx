@@ -1,0 +1,82 @@
+---
+title: "Firewall overview"
+description: "How Rethink's app-centric firewall decides which connections to allow or block."
+keywords: ["firewall", "per-app", "universal rules", "connection tracking", "FirewallRuleset"]
+---
+
+Rethink's firewall focuses on *which app* is making a connection rather than *which IP address* or port is involved. This is a fundamentally different model from traditional firewalls based on IP tables. It is closer in spirit to tools like [Little Snitch](https://www.obdev.at/products/littlesnitch/) or [LuLu](https://objective-see.org/products/lulu.html) on macOS: every network connection is attributed to a specific application, and you decide per-app what is allowed.
+
+## Two layers of rules
+
+Every outgoing connection passes through two independent layers of firewall evaluation.
+
+<CardGroup cols={2}>
+  <Card title="Per-app rules" icon="shield" href="/firewall/per-app-rules">
+    Rules tied to a specific installed application — block on metered connections, block in background, isolate entirely, and more.
+  </Card>
+  <Card title="Universal rules" icon="globe" href="/firewall/universal-rules">
+    Global toggles that apply to all apps simultaneously — block when screen is off, block UDP, block newly installed apps, and more.
+  </Card>
+</CardGroup>
+
+When a connection arrives, per-app rules are evaluated first. If the app has **Bypass universal firewall** enabled, universal rules are skipped for that app. Otherwise both layers apply and the most restrictive outcome wins.
+
+## How Rethink identifies which app made a connection
+
+Attributing a raw TCP/UDP socket to an Android app UID requires platform-specific techniques.
+
+<Tabs>
+  <Tab title="Android 10+">
+    Rethink calls `ConnectivityManager.getConnectionOwnerUid()`, an API introduced in Android 10 that returns the UID owning a given socket. This is reliable and does not require reading pseudo-filesystems.
+  </Tab>
+  <Tab title="Android 9 and below">
+    Rethink reads `/proc/net/tcp` and `/proc/net/udp` on demand to look up which UID owns each socket — the same technique used by [NetGuard](https://github.com/M66B/NetGuard/) and [OpenSnitch](https://github.com/evilsocket/opensnitch).
+  </Tab>
+</Tabs>
+
+## FirewallRuleset — the decision record
+
+Every connection that passes through Rethink's VPN tunnel is matched against `FirewallRuleset`, an enum of named conditions. Each entry has an **id**, a human-readable title, and an outcome (`allow`, `block`, or `stall`). Common rules include:
+
+| Rule | What it represents |
+|---|---|
+| `Rule #1` | App is explicitly blocked |
+| `Rule #1B` | Newly installed app blocked by default |
+| `Rule #1D` | App blocked on unmetered (Wi-Fi) connections |
+| `Rule #1E` | App blocked on metered (mobile data) connections |
+| `Rule #1G` | App is in lockdown (isolate) mode |
+| `Rule #2` | Destination IP is on a block list |
+| `Rule #3` | Device is locked |
+| `Rule #4` | App is in background (foreground-only mode) |
+| `Rule #6` | UDP traffic blocked globally |
+| `Rule #10` | Plain HTTP connections blocked |
+| `Rule #11` | Universal lockdown active |
+| `Rule #19` | Temporary allow in effect |
+
+The `blockedByRule` field in the `ConnectionTracker` database records which rule caused each decision, so you can review the exact reason a connection was blocked or allowed.
+
+## Temporary allow
+
+You can grant an app temporary internet access without changing its permanent firewall rules. The default duration is **15 minutes** (`TEMP_ALLOW_DEFAULT_MINUTES = 15` in `FirewallManager`). When the timer expires, the app reverts to its previous firewall status automatically.
+
+<Note>
+Temporary allow is recorded in the database and survives app restarts within the active window. Expiry is enforced by a background `WorkManager` job.
+</Note>
+
+## What Rethink's firewall is not
+
+Rethink does not aim to be a traditional IP-tables firewall. It does not expose raw packet filtering rules, does not work at the kernel level, and does not require root access. All enforcement happens inside the local VPN tunnel that Rethink establishes on the device.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Per-app rules" icon="app-window" href="/firewall/per-app-rules">
+    Set WiFi, mobile, background, lockdown, and other rules per app.
+  </Card>
+  <Card title="Universal rules" icon="sliders" href="/firewall/universal-rules">
+    Configure global toggles that apply to every app at once.
+  </Card>
+  <Card title="Network monitor" icon="activity" href="/firewall/network-monitor">
+    Inspect every connection your apps have made.
+  </Card>
+</CardGroup>

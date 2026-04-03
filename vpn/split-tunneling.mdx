@@ -1,0 +1,86 @@
+---
+title: "Split-tunneling"
+description: "Assign different apps to different proxy tunnels, or exclude apps from the VPN entirely."
+---
+
+Split-tunneling lets you run multiple proxy tunnels at the same time and control which apps use which tunnel. Traffic from unassigned apps follows a default route; traffic from excluded apps bypasses the VPN entirely.
+
+## How it works
+
+Rethink tracks a per-app proxy assignment in a `ProxyApplicationMapping` database table. Each row maps an app's Android UID to a proxy ID (for example, a WireGuard config ID or a SOCKS5 proxy ID).
+
+When a connection arrives at Rethink's Firestack library:
+
+1. Firestack reads the source UID from the connection.
+2. It looks up the UID in `ProxyApplicationMapping`.
+3. If a proxy is assigned, the connection is forwarded through that proxy.
+4. If no proxy is assigned, the connection uses the default route (which may itself be a WireGuard config set as catch-all, or direct internet).
+
+## Per-app proxy assignment
+
+To assign an app to a specific WireGuard config:
+
+<Steps>
+  <Step title="Open the WireGuard config detail">
+    Navigate to **Settings → Proxy → WireGuard**. Tap the name of the config you want to assign apps to.
+  </Step>
+  <Step title="Open the app inclusion list">
+    On the config detail screen, tap **Apps** (or the included-apps section). A list of all installed apps appears.
+  </Step>
+  <Step title="Select apps">
+    Toggle on the apps you want to route through this config. Their UIDs are written to `ProxyApplicationMapping` with this config's proxy ID.
+  </Step>
+  <Step title="Verify routing">
+    Return to the proxy overview. Active configs show their assigned app count. The network monitor shows which proxy each connection used.
+  </Step>
+</Steps>
+
+<Note>
+App assignments persist across VPN restarts. Rethink reloads `ProxyApplicationMapping` on every VPN startup.
+</Note>
+
+## Global exclude: bypass the VPN for specific apps
+
+The **Exclude from proxy** setting (stored as `exclude_apps_in_proxy` in `PersistentState`) removes selected apps from the VPN tunnel entirely. Their traffic bypasses Rethink and goes directly to the network stack.
+
+This is different from per-app proxy assignment:
+
+| Feature | What it does |
+|---|---|
+| **Per-app proxy assignment** | Routes the app through a specific named proxy (WireGuard, SOCKS5, etc.) |
+| **Exclude from proxy** | Removes the app from the VPN tunnel entirely — no proxy, no firewall, no DNS rules |
+
+You configure the exclude setting inside the SOCKS5 or HTTP proxy dialog: the **Exclude loopback proxy forwarder apps** checkbox controls whether apps that bind to loopback (e.g. localhost-based proxies) are included in the VPN tunnel.
+
+<Warning>
+Excluding an app from the VPN also removes it from Rethink's firewall and DNS filtering. Use this only for apps where VPN interference causes problems (e.g. banking apps with certificate pinning on older Android versions).
+</Warning>
+
+## Split-DNS
+
+When multiple WireGuard configs are active, each can provide its own DNS server via the `DNS` field in its `[Interface]` section. Rethink routes DNS queries from apps assigned to a given config through that config's DNS server. This is controlled by the **Split DNS** toggle (`splitDns` in `PersistentState`).
+
+If split-DNS is disabled, all DNS queries go through the globally configured DNS resolver regardless of which proxy the app uses.
+
+## Frequently asked questions
+
+<AccordionGroup>
+  <Accordion title="Can I assign the same app to two tunnels at once?">
+    No. Each app UID maps to exactly one proxy ID in `ProxyApplicationMapping`. If you assign an app to a new proxy, the old assignment is replaced.
+  </Accordion>
+  <Accordion title="What happens to unassigned apps?">
+    Unassigned apps follow the default route. If a WireGuard config is set as a catch-all (with `AllowedIPs = 0.0.0.0/0`), unassigned apps go through it. If no catch-all is set, they go directly to the internet through the VPN interface without an additional proxy.
+  </Accordion>
+  <Accordion title="Does split-tunneling work with SOCKS5 and HTTP proxies?">
+    Yes. The proxy assignment system is proxy-type agnostic. You can assign some apps to a WireGuard config and others to the SOCKS5 proxy simultaneously.
+  </Accordion>
+  <Accordion title="Can I exclude an app when VPN lockdown is on?">
+    No. Android's VPN lockdown mode prevents any traffic from bypassing the VPN. The **Exclude from proxy** checkbox is disabled and greyed out when lockdown is active. Rethink shows a lockdown notice in the proxy dialog.
+  </Accordion>
+  <Accordion title="Will my assignments survive an app update or reinstall?">
+    App assignments are stored by UID. Android may reassign UIDs after a full uninstall and reinstall (not an update). After reinstalling an app, check that its proxy assignment is still correct.
+  </Accordion>
+  <Accordion title="How do I see which proxy each connection is using?">
+    Open the **Network Monitor** (the log icon on the home screen). Each connection row shows the proxy ID it was routed through. WireGuard connections show the config name; SOCKS5 connections show the SOCKS5 label.
+  </Accordion>
+</AccordionGroup>

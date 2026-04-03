@@ -1,0 +1,157 @@
+---
+title: 'DNS resolvers'
+description: 'Add, switch, and configure DNS resolvers in Rethink DNS. Supports DoH, DoT, DNSCrypt, and ODoH.'
+keywords: ['dns resolver', 'doh', 'dot', 'dnscrypt', 'odoh', 'custom resolver', 'dns leak']
+---
+
+Rethink DNS supports four encrypted DNS protocols. You can use the built-in presets or add your own custom endpoint.
+
+## Switching resolvers
+
+To change the active resolver:
+
+<Steps>
+  <Step title="Open DNS settings">
+    In the app, tap **DNS** on the bottom navigation bar, then tap the currently connected resolver name at the top of the screen.
+  </Step>
+  <Step title="Select a resolver type">
+    Choose **Rethink DNS**, **DoH**, **DoT**, **DNSCrypt**, or **ODoH** from the list of resolver categories.
+  </Step>
+  <Step title="Pick or add an endpoint">
+    Tap any listed endpoint to activate it, or tap **+** to add a custom one.
+  </Step>
+</Steps>
+
+## Protocol details
+
+<Tabs>
+  <Tab title="DoH">
+    **DNS-over-HTTPS** sends DNS queries as HTTPS requests. It uses port 443 and blends in with normal web traffic.
+
+    **URL format:**
+    ```
+    https://dns.example.com/dns-query
+    ```
+
+    The default Rethink DNS endpoint is:
+    ```
+    https://sky.rethinkdns.com/rs
+    ```
+
+    **Adding a custom DoH resolver:**
+
+    <Steps>
+      <Step title="Open the DoH list">
+        In the resolver picker, select the **DoH** tab and tap **+**.
+      </Step>
+      <Step title="Enter a name and URL">
+        Give the endpoint a name (e.g., `Cloudflare`) and paste the full HTTPS URL (e.g., `https://cloudflare-dns.com/dns-query`).
+      </Step>
+      <Step title="Save and activate">
+        Tap **Save**. The new entry appears in the list. Tap it to make it the active resolver.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="DoT">
+    **DNS-over-TLS** wraps DNS in a TLS connection on port 853. It provides encryption and server authentication.
+
+    **URL format:**
+    ```
+    tls://dns.example.com
+    ```
+
+    or simply the hostname:
+    ```
+    dns.example.com
+    ```
+
+    **Adding a custom DoT resolver:**
+
+    <Steps>
+      <Step title="Open the DoT list">
+        In the resolver picker, select the **DoT** tab and tap **+**.
+      </Step>
+      <Step title="Enter a name and hostname">
+        Provide a name and the DoT hostname or `tls://` URL (e.g., `tls://dns.google`).
+      </Step>
+      <Step title="Save and activate">
+        Tap **Save**, then tap the entry to activate it.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="DNSCrypt">
+    **DNSCrypt** authenticates and encrypts DNS using public-key cryptography. Resolvers are identified by a **stamp** — a compact, self-describing URI that encodes the server address, public key, and protocol options.
+
+    **Stamp format:**
+    ```
+    sdns://AQMAAAAAAAAADjk0LjE0MC4xNC4xNDYg...
+    ```
+
+    Stamps always begin with the `sdns://` prefix. You can find stamps for public resolvers at [dnscrypt.info/public-servers](https://dnscrypt.info/public-servers).
+
+    **Adding a custom DNSCrypt resolver:**
+
+    <Steps>
+      <Step title="Open the DNSCrypt list">
+        In the resolver picker, select the **DNSCrypt** tab and tap **+**.
+      </Step>
+      <Step title="Enter a name and stamp">
+        Provide a name and paste the full `sdns://` stamp for the resolver.
+      </Step>
+      <Step title="Save and activate">
+        Tap **Save**, then tap the entry to make it active.
+      </Step>
+    </Steps>
+
+    <Note>
+      DNSCrypt also supports relay stamps (anonymized DNS). Relays are configured separately in the **DNSCrypt relay** section.
+    </Note>
+  </Tab>
+
+  <Tab title="ODoH">
+    **Oblivious DNS-over-HTTPS** routes queries through a proxy that hides your IP from the resolver, and a resolver that cannot see the proxy's identity. The two parties together cannot link a query to a client.
+
+    ODoH requires two endpoints:
+
+    - **Proxy** — the relay you connect to directly
+    - **Resolver** — the server that answers queries (never sees your IP)
+
+    **Adding a custom ODoH configuration:**
+
+    <Steps>
+      <Step title="Open the ODoH list">
+        In the resolver picker, select the **ODoH** tab and tap **+**.
+      </Step>
+      <Step title="Enter the proxy and resolver URLs">
+        Provide a name, the HTTPS proxy URL, and the HTTPS resolver URL. For example:
+        ```
+        Proxy:    https://odoh.cloudflare-dns.com/proxy
+        Resolver: https://odoh1.surfdomeinen.nl/proxy
+        ```
+      </Step>
+      <Step title="Save and activate">
+        Tap **Save**, then tap the entry to activate it.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Rethink DNS resolver
+
+The **Rethink DNS** entry in the resolver list is the default. It points to `sky.rethinkdns.com/rs` and supports optional blocklist configuration through a stamp appended to the URL.
+
+To configure which blocklists your personal Rethink DNS endpoint enforces, visit [rethinkdns.com/configure](https://rethinkdns.com/configure). The configurator generates a stamped URL that you paste back into the app.
+
+## DNS leak prevention
+
+The **Prevent DNS leaks** setting (enabled by default) traps all DNS traffic on port 53 — not just queries sent to the VPN's DNS address — and routes them through the configured resolver. Disable this only if you deliberately want some apps to reach their own DNS servers.
+
+<Warning>
+Disabling **Prevent DNS leaks** allows apps to bypass your chosen resolver and blocklists entirely for any query they send directly on port 53.
+</Warning>
+
+## System DNS for undelegated domains
+
+The **Use system DNS for undelegated domains** option forwards queries for special-use domains (such as `.local` mDNS names, LLMNR, and other non-delegated TLDs) to the system resolver instead of the configured encrypted resolver. Enable this if you need local network hostname resolution to work alongside Rethink DNS.

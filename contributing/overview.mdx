@@ -1,0 +1,105 @@
+---
+title: "Contributing overview"
+description: "How to contribute to Rethink DNS + Firewall + VPN — project tenets, contribution process, code style, and community links."
+keywords: ["contributing", "open source", "pull request", "rethink dns", "android"]
+---
+
+Rethink DNS + Firewall + VPN is an open-source Android app. Bug fixes are always welcome. Feature work requires a discussion first.
+
+## Project tenets
+
+The project is guided by a set of principles (unless you know better ones).
+
+**Make it right, make it secure, make it resilient, make it fast.** In that order. Correctness and security come before performance.
+
+**Easy to use, no-root, no-gimmicks.** Any of the 3 billion+ Android users must be able to use the app — think CleanMaster or Instagram levels of accessibility. No root access should be required for any functionality. No misleading material or fearmongering.
+
+**Anti-censorship.** Every feature should bring an open internet closer to everyone, in the most efficient way possible — both technically and monetarily.
+
+**Anti-surveillance.** Features should limit (though not necessarily eliminate) surveillance by apps and network actors.
+
+**Incremental progress alongside new features.** OEM-specific bugs and nagging UI issues carry the same weight as new features. A release should strike a reasonable balance between fixes and additions.
+
+**Opinionated. Chip away complexity.** Users should not need a computer science degree to use the app. Avoid duplicate functionality. Resist adding too many tunable knobs — err on the side of easy over simple.
+
+**Must be distributable on the Play Store.** At least a toned-down variant must be distributable on the Play Store. This rules out on-device blocklists, but cloud-based per-user blocklists provide equivalent functionality.
+
+**Practice what you preach.** Be obsessively private and secure in the project's own tooling and processes.
+
+<Note>
+Tenets are guidelines, not laws. Common sense takes over when they get in the way.
+</Note>
+
+## What Rethink is not
+
+- **Not an anonymity tool.** Rethink helps counter censorship and surveillance but does not claim to protect a user's identity at all times.
+- **Not a traditional firewall.** It is closer in spirit to Little Snitch or LuLu than to iptables.
+- **Not an anti-virus.** DNS-based blocklists may block phishing and malware domains, but Rethink does not actively scan for or mitigate threats.
+
+## How to contribute
+
+### Bug fixes
+
+1. Fork the repository on GitHub.
+2. Create a branch from `main` and make your fix.
+3. Open a pull request with a descriptive commit message that references the open issue (see commit conventions below).
+
+Bug fixes are welcome without prior discussion. If you need help understanding the codebase, create a Wiki page to document the pain point.
+
+### New features
+
+1. [Open a GitHub issue](https://github.com/celzero/rethink-app/issues/new) first to kick off discussion before writing any code. This prevents duplicated effort and ensures there is prior context to refer to.
+2. Wait for a response and alignment on scope.
+3. Fork, implement, and open a pull request referencing the issue.
+
+<Warning>
+Pull requests for new features opened without a corresponding GitHub issue will be asked to create one first.
+</Warning>
+
+## Commit message conventions
+
+- Write descriptive commit messages that explain **what changed and why**, not just what files were touched.
+- Every commit must reference an open issue: include the issue number (e.g., `fix: resolve DNS loop on Android 14 (#1234)`).
+- Use sentence case for the subject line.
+
+## Code style
+
+- Kotlin code style is set to `official` in `gradle.properties`.
+- **deGoogled builds** (`fdroid` flavor) must not include Firebase or any Google SDK. The build system automatically skips Firebase plugins for F-Droid and local debug builds — do not add Play-only dependencies unconditionally.
+- Static analysis runs via **detekt** on every push to `main`. Fix any warnings before opening a PR.
+- Lint is configured with `abortOnError true`. The CI build will fail on lint errors.
+
+## Release cadence
+
+| Channel | Frequency | Workflow |
+|---|---|---|
+| Production (`release`) | Every few months | Manual |
+| Alpha (`alpha`) | Monthly, on the 27th | `nightly.yml` |
+
+Alpha builds are published as GitHub Actions artifacts and announced in the Telegram channel.
+
+## Community
+
+- **Telegram**: [t.me/rethinkdns](https://t.me/rethinkdns)
+- **Matrix** (bridged to Telegram): [`#rethinkdns:matrix.org`](https://matrix.to/#/#rethinkdns:matrix.org)
+- **Reddit**: [r/rethinkdns](https://reddit.com/r/rethinkdns)
+- **Email**: [hello@celzero.com](mailto:hello@celzero.com)
+- **GitHub Issues**: [celzero/rethink-app/issues](https://github.com/celzero/rethink-app/issues)
+
+<Tip>
+Help translate the app into other languages on [Weblate](https://hosted.weblate.org/engage/rethink-dns-firewall). Translation contributions do not require a GitHub issue.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Building from source" icon="hammer" href="/contributing/build">
+    Set up Android Studio, configure product flavors, and run your first build.
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/contributing/architecture">
+    Understand how the VPN service, Go network engine, and Kotlin UI layer fit together.
+  </Card>
+  <Card title="Testing" icon="flask-conical" href="/contributing/testing">
+    Run unit tests, instrumentation tests, lint, and static analysis locally.
+  </Card>
+</CardGroup>

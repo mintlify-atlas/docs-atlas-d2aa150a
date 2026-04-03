@@ -1,0 +1,110 @@
+---
+title: "Rethink Proxy Network (RPN)"
+description: "A multi-party relay that hops your traffic through a serverless proxy and exits through Windscribe for enhanced privacy."
+keywords: ["RPN", "rethink proxy network", "multi-party relay", "Windscribe", "Cloudflare Workers", "privacy proxy"]
+---
+
+The **Rethink Proxy Network (RPN)** is a multi-party relay that routes your traffic through two hops:
+
+1. **First hop** — A serverless proxy hosted on Cloudflare Workers (or self-hosted)
+2. **Second hop (exit)** — Windscribe VPN servers in your chosen country
+
+Because each hop only sees part of the picture — the first hop knows your IP but not your destination, the exit hop knows your destination but not your real IP — no single party has a complete view of your traffic.
+
+<Info>
+RPN launched in December 2025. The proxy is open-source software: [serverless-proxy/serverless-proxy](https://github.com/serverless-proxy/serverless-proxy).
+</Info>
+
+---
+
+## Pricing and availability
+
+RPN costs **$3/month** for unlimited bandwidth. Subscribe directly in the app via Google Play.
+
+<Note>
+You can self-host the first hop using [serverless-proxy](https://github.com/serverless-proxy/serverless-proxy) if you prefer to run your own Cloudflare Workers deployment instead of using Rethink's hosted version.
+</Note>
+
+---
+
+## RPN modes
+
+RPN operates in one of three modes, controlled by the `rpn_mode` preference.
+
+<CardGroup cols={2}>
+  <Card title="None" icon="circle-xmark">
+    RPN is inactive. Traffic is not relayed through any RPN proxy.
+  </Card>
+  <Card title="Anti-censorship" icon="shield-halved">
+    Routes traffic through the RPN first hop only, using the local tunnel mode. Improves reachability on censored networks without hiding your IP from the exit.
+  </Card>
+  <Card title="Hide IP" icon="eye-slash">
+    Routes traffic through both hops. Your real IP is hidden from destinations and from Windscribe. The first hop (Cloudflare Workers) sees your IP, and the exit sees neither.
+  </Card>
+</CardGroup>
+
+---
+
+## Enable RPN
+
+<Steps>
+  <Step title="Subscribe">
+    Open the app and go to **Settings → Rethink Proxy Network**. Tap **Subscribe** and complete the purchase in Google Play. RPN requires an active subscription to activate.
+  </Step>
+  <Step title="Choose a mode">
+    Select **Anti-censorship** or **Hide IP** depending on your privacy needs.
+  </Step>
+  <Step title="Choose an exit country">
+    Tap **Countries** to see the list of available Windscribe exit locations. Select up to five country codes (for example, US, UK, DE, CA, IN).
+  </Step>
+  <Step title="Check availability">
+    Use the built-in **Availability check** tool to see which RPN exit locations are reachable from your current network. Inactive locations are shown with their status so you can pick a working one.
+  </Step>
+  <Step title="Start the VPN">
+    Once RPN is configured, start or restart the Rethink VPN. Traffic will flow through the relay according to your mode and country selection.
+  </Step>
+</Steps>
+
+---
+
+## Countries and locations
+
+RPN exit locations are provided by Windscribe. Each country may have multiple regional servers. The **Countries** screen (internally `RpnCountriesActivity`) lists available locations fetched from your subscription entitlement.
+
+You can select up to **5 country codes** per RPN configuration. The app routes your traffic to the best available server in your selected countries.
+
+---
+
+## Availability check
+
+The **availability check** tool (internally `RpnAvailabilityCheckActivity`) tests reachability of each RPN exit location from your current network. It displays a strength indicator (0–5) so you can see how many exit nodes are reachable.
+
+Run the availability check when:
+- You switch networks (Wi-Fi to mobile or vice versa)
+- RPN connections seem slow or unreliable
+- You have moved to a different region
+
+---
+
+## Authentication and keys
+
+RPN uses a per-device authentication token managed by **PipKeyManager**. This token is tied to your subscription and is used to validate your purchase with the Rethink backend.
+
+- The token is generated on first subscription and rotated periodically (tracked via `pip_key_rotation_time`)
+- Entitlement data (session token, expiry) is stored encrypted on device using `EncryptedFileManager`
+- If your subscription is cancelled, revoked, or expires, RPN is automatically deactivated
+
+<Warning>
+RPN is only available on the **Play Store** and **website** (full) builds of Rethink. F-Droid builds do not include in-app purchase support.
+</Warning>
+
+---
+
+## Self-hosting the first hop
+
+If you prefer full control over the relay, you can self-host the Cloudflare Workers proxy:
+
+1. Deploy [serverless-proxy](https://github.com/serverless-proxy/serverless-proxy) to your own Cloudflare account.
+2. Configure the worker URL in the RPN settings.
+
+Your self-hosted worker acts as the first hop; traffic still exits through Windscribe as the second hop.

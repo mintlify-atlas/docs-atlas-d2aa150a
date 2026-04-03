@@ -1,0 +1,196 @@
+---
+title: "Building from source"
+description: "Prerequisites, product flavors, firestack dependency, build commands, and signing setup for Rethink DNS + Firewall + VPN."
+keywords: ["build", "android studio", "gradle", "fdroid", "play store", "firestack"]
+---
+
+## Prerequisites
+
+Before building, make sure you have the following installed:
+
+- **Android Studio** (latest stable recommended)
+- **JDK 17** — the build enforces JVM toolchain version 17 for both Java and Kotlin compilation
+- **Android SDK** with API level 36 installed
+
+| SDK property | Value |
+|---|---|
+| `compileSdkVersion` | 36 |
+| `minSdkVersion` | 23 (Android 6.0) |
+| `targetSdkVersion` | 35 |
+
+## Set up the build
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/celzero/rethink-app.git
+    cd rethink-app
+    ```
+  </Step>
+
+  <Step title="Make gradlew executable">
+    ```bash
+    chmod +x gradlew
+    ```
+  </Step>
+
+  <Step title="Configure the firestack dependency">
+    The app depends on **firestack** — the Go-based network engine that handles packet processing, DNS resolution, and WireGuard tunneling. You can pull it from JitPack, GitHub Packages, or Maven Central (OSSRH).
+
+    In `gradle.properties`, set:
+
+    ```properties
+    # options: github, jitpack, ossrh
+    firestackRepo=jitpack
+    firestackCommit=<commit-hash-or-tag>
+    ```
+
+    For `github` (GitHub Packages), you also need credentials. Add these to your `~/.gradle/gradle.properties` or pass them via environment variables:
+
+    ```properties
+    gpr.user=YOUR_GITHUB_USERNAME
+    gpr.key=YOUR_GITHUB_PAT
+    ```
+
+    <Note>
+    The `jitpack` option requires no credentials and is the easiest starting point for local development.
+    </Note>
+  </Step>
+
+  <Step title="Set up keystore (release builds only)">
+    Create a `keystore.properties` file in the project root for signed builds. Debug builds fall back gracefully if this file is absent.
+
+    ```properties
+    keyAlias=your-key-alias
+    keyPassword=your-key-password
+    storeFile=/path/to/your.jks
+    storePassword=your-store-password
+    ```
+
+    <Warning>
+    Never commit `keystore.properties` or your `.jks` file. Both are listed in `.gitignore`.
+    </Warning>
+  </Step>
+
+  <Step title="Set the version code (optional)">
+    For local builds, `VERSION_CODE` is read from `gradle.properties`:
+
+    ```properties
+    VERSION_CODE=54
+    ```
+
+    CI builds override this via the `VERSION_CODE` environment variable. The version name is derived automatically from `git describe --tags --always`.
+  </Step>
+</Steps>
+
+## Product flavors
+
+The app uses two flavor dimensions: `releaseChannel` and `releaseType`.
+
+### Release channels
+
+| Flavor | Description |
+|---|---|
+| `fdroid` | F-Droid build — no Firebase, no Google Services, fully deGoogled |
+| `play` | Google Play build — includes Firebase Crashlytics |
+| `website` | Direct APK download — includes Firebase Crashlytics |
+
+### Release types
+
+| Flavor | Description |
+|---|---|
+| `full` | The only release type; includes the complete UI and all features |
+
+### Build types
+
+| Build type | Description |
+|---|---|
+| `release` | Minified, shrunk, ProGuard enabled |
+| `alpha` | Minified, signed with the alpha keystore, uses `.alpha` application ID suffix |
+| `debug` | Standard debug build, no minification |
+| `leakCanary` | Debug variant with LeakCanary memory leak detection enabled |
+
+A complete variant name is a combination of channel + type + build type, for example: `fdroidFullRelease`, `websiteFullAlpha`, `playFullDebug`.
+
+## Build commands
+
+<Tabs>
+  <Tab title="F-Droid">
+    The recommended build for privacy-conscious contributors and for submitting to F-Droid. No Firebase or Google dependencies are included.
+
+    ```bash
+    ./gradlew assembleFdroidFullRelease
+    ```
+
+    You can also run an F-Droid debug build, which skips Firebase automatically:
+
+    ```bash
+    ./gradlew assembleFdroidFullDebug
+    ```
+  </Tab>
+
+  <Tab title="Play Store">
+    Includes Firebase Crashlytics. Requires a `google-services.json` file in `app/src/release/`.
+
+    ```bash
+    ./gradlew assemblePlayFullRelease
+    ```
+  </Tab>
+
+  <Tab title="Website / direct APK">
+    Produces a signed APK for direct distribution. Also includes Firebase Crashlytics.
+
+    ```bash
+    ./gradlew assembleWebsiteFullRelease
+    ```
+  </Tab>
+
+  <Tab title="Debug">
+    Builds a debug APK for any channel. The CI workflow uses the website debug variant by default, falling back to F-Droid debug if `google-services.json` is absent.
+
+    ```bash
+    # F-Droid debug (no credentials needed)
+    ./gradlew assembleFdroidFullDebug
+
+    # Website debug
+    ./gradlew assembleWebsiteFullDebug
+    ```
+  </Tab>
+
+  <Tab title="Alpha">
+    Monthly alpha builds. Requires alpha keystore environment variables (`ALPHA_KS_ALIAS`, `ALPHA_KS_FILE`, `ALPHA_KS_PASSPHRASE`, `ALPHA_KS_STORE_PASSPHRASE`).
+
+    ```bash
+    ./gradlew assembleWebsiteFullAlpha
+    ```
+  </Tab>
+</Tabs>
+
+## Firebase and deGoogled builds
+
+Firebase Crashlytics is applied **only** to `play` and `website` flavor builds. The build system detects F-Droid builds by checking:
+
+1. Whether the task name contains `fdroid`
+2. Whether the `fdroidserver` environment variable is set (used by F-Droid's build server)
+
+If either condition is true, the Google Services and Firebase Crashlytics Gradle plugins are skipped entirely. This means you can build and run F-Droid variants without a `google-services.json` file.
+
+## ABI splits
+
+The build generates separate APKs for each ABI (`x86`, `armeabi`, `armeabi-v7a`, `arm64-v8a`, `x86_64`) plus a universal APK. Each ABI APK gets a unique version code derived from a multiplier plus the base version code:
+
+| ABI | Multiplier |
+|---|---|
+| `armeabi` | 1× |
+| `armeabi-v7a` | 2× |
+| `arm64-v8a` | 3× |
+| `x86` | 8× |
+| `x86_64` | 9× |
+
+For example, with `VERSION_CODE=54` and `arm64-v8a`, the effective version code is `30000054`.
+
+## Cleaning the build
+
+```bash
+./gradlew clean
+```

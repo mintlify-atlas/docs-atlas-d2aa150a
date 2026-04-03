@@ -1,0 +1,100 @@
+---
+title: "Network monitor"
+description: "Inspect per-app connection logs, DNS queries, and traffic statistics in real time."
+keywords: ["network monitor", "connection log", "DNS log", "ConnectionTracker", "PCAP", "packet capture", "network logs"]
+---
+
+The network monitor is a per-app report card of every connection your device has made: which app initiated it, when, to which IP address and port, whether it was blocked or allowed, and which firewall rule or blocklist matched. All of this is stored in the `ConnectionTracker` Room database and displayed in `NetworkLogsActivity`.
+
+## Navigating to the network monitor
+
+<Steps>
+  <Step title="Open the network monitor">
+    From the Rethink home screen, tap **Network monitor** (or **Logs**). This opens `NetworkLogsActivity`.
+  </Step>
+  <Step title="Select a log type">
+    The screen has tabs depending on the active mode:
+    - **Network logs** — TCP/UDP connection log (`ConnectionTrackerFragment`)
+    - **DNS** — DNS query log (`DnsLogFragment`)
+    - **Rethink** — Internal Rethink relay log (`RethinkLogFragment`)
+  </Step>
+  <Step title="Filter the log">
+    Use the search bar to filter by app name, IP address, or domain. Use the **All / Allowed / Blocked** chips to narrow by outcome. Within **Blocked**, sub-chips let you filter by the specific `FirewallRuleset` rule that caused the block.
+  </Step>
+</Steps>
+
+## What each connection entry contains
+
+Each row in the network log corresponds to one row in the `ConnectionTracker` table. The fields available are:
+
+| Field | Description |
+|---|---|
+| `appName` | Display name of the app that made the connection |
+| `uid` | Android UID of the app |
+| `packageName` | Package name of the app |
+| `ipAddress` | Destination IP address |
+| `port` | Destination port |
+| `protocol` | Transport protocol (TCP = `6`, UDP = `17`) |
+| `isBlocked` | `true` if the connection was blocked |
+| `blockedByRule` | The `FirewallRuleset` rule ID that matched (e.g. `"Rule #1"`) |
+| `blocklists` | Comma-separated list of blocklist names that matched the destination |
+| `dnsQuery` | Domain name from the associated DNS query, if available |
+| `timeStamp` | Unix timestamp of when the connection was recorded |
+| `downloadBytes` | Bytes received over this connection |
+| `uploadBytes` | Bytes sent over this connection |
+| `duration` | Duration of the connection in seconds |
+| `synack` | Round-trip time estimate in milliseconds |
+| `connType` | Whether the connection was on a metered or unmetered network |
+| `flag` | Country flag emoji derived from a GeoIP lookup of the destination IP |
+
+## DNS log
+
+The **DNS** tab shows every DNS query processed by Rethink's resolver, including the query name, the answer (resolved IP), end-to-end latency, and which resolver handled the request.
+
+<Tabs>
+  <Tab title="Android 12+">
+    DNS tracking for both UDP and TCP is direct. Rethink intercepts DNS queries inside the VPN tunnel and logs them accurately, including queries made over QUIC or DoH.
+  </Tab>
+  <Tab title="Android 11 and below">
+    UDP DNS tracking relies on a heuristic that correlates DNS queries seen on the VPN interface with subsequent TCP/UDP connections. This is the same approach used by tools like [NetGuard](https://github.com/M66B/NetGuard/). It is not guaranteed to be accurate in all cases — for example, if an app caches DNS responses aggressively.
+  </Tab>
+</Tabs>
+
+## Filtering and search
+
+`ConnectionTrackerFragment` supports several filter modes:
+
+- **Search bar** — free-text match against app name, IP address, domain, or rule ID.
+- **All / Allowed / Blocked chips** — top-level filter by connection outcome.
+- **Sub-chips** — when **Blocked** is selected, a chip appears for each active `FirewallRuleset` rule so you can isolate connections blocked by a specific rule (e.g. `Rule #3` for device-locked blocks).
+
+<Tip>
+You can arrive at the network monitor pre-filtered to a specific rule by tapping the statistics row for that rule in the **Universal firewall settings** screen. The search parameter is passed as `R:<rule-id>` and the fragment automatically applies the **Blocked** filter.
+</Tip>
+
+## Clearing logs
+
+Tap the delete icon in the top bar to clear the connection log. If you arrived from the universal firewall settings for a specific rule, only the logs matching that rule are cleared rather than the entire log.
+
+## PCAP / packet capture
+
+For advanced analysis, Rethink supports exporting raw packet data in PCAP format. The feature is controlled by two settings in `PersistentState`:
+
+| Key | Description |
+|---|---|
+| `PCAP_MODE` (`pcap_mode`) | Integer controlling the capture mode. `PcapMode.NONE` disables capture. |
+| `PCAP_FILE_PATH` (`pcap_file_path`) | Filesystem path where the `.pcap` file is written. |
+
+<Warning>
+PCAP capture writes all raw network packets — including payload data — to a file on device storage. Enable this only for short diagnostic sessions, and delete the capture file when you are done. The file may contain sensitive personal data.
+</Warning>
+
+When PCAP mode is active, you can open the `.pcap` file in any standard packet analysis tool such as [Wireshark](https://www.wireshark.org/).
+
+## Enabling and disabling logs
+
+Rethink only writes to the network log when `persistentState.logsEnabled` is `true`. If logging is disabled, the network monitor shows an empty state. You can toggle logging from the Rethink settings.
+
+<Note>
+Disabling logs reduces battery and storage usage on low-end devices, but means you lose visibility into what your apps are connecting to. Consider disabling logs only after you have audited and configured firewall rules to your satisfaction.
+</Note>

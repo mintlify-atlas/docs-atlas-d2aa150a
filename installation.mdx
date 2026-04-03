@@ -1,0 +1,109 @@
+---
+title: "Installation"
+description: "Download Rethink DNS + Firewall + VPN from F-Droid, Google Play, GitHub Releases, or Obtainium."
+---
+
+Rethink is available through four channels. All channels distribute the same core app — the differences are in Google service dependencies and how you receive updates.
+
+<Info>
+  Rethink requires **Android 6.0 (API 23)** or higher. The package name is `com.celzero.bravedns` across all channels.
+</Info>
+
+## Choose a channel
+
+<Tabs>
+  <Tab title="F-Droid">
+    The F-Droid build is the **de-Googled** flavor — it contains no Firebase, no Google Play Services, and no crash reporting dependencies. This is the recommended build for users who want to minimize third-party data collection.
+
+    **Steps:**
+
+    1. Install the [F-Droid](https://f-droid.org/) client on your device if you don't already have it.
+    2. Search for **Rethink** or open the package page directly:
+       [f-droid.org/packages/com.celzero.bravedns](https://f-droid.org/packages/com.celzero.bravedns/)
+    3. Tap **Install**.
+
+    Updates are delivered through the F-Droid client when you refresh its repository.
+
+    <Note>
+      F-Droid builds are signed by F-Droid's own build server key, not by the Rethink team's release key. If you are comparing APK signatures, use the F-Droid client's built-in verification rather than the SHA-256 digest listed below.
+    </Note>
+  </Tab>
+
+  <Tab title="Google Play">
+    The Play Store build includes **Firebase Crashlytics** for anonymous crash reporting. All other features are identical to the F-Droid build.
+
+    **Steps:**
+
+    1. Open the **Play Store** on your device.
+    2. Search for **Rethink DNS** or go to the app page directly:
+       [play.google.com/store/apps/details?id=com.celzero.bravedns](https://play.google.com/store/apps/details?id=com.celzero.bravedns)
+    3. Tap **Install**.
+
+    Updates are delivered automatically through the Play Store.
+  </Tab>
+
+  <Tab title="GitHub Releases (direct APK)">
+    Download and sideload the APK directly from GitHub. This channel uses the same Firebase Crashlytics build as the Play Store version and is signed with the Rethink team's release key.
+
+    **Steps:**
+
+    1. Go to the [releases page](https://github.com/celzero/rethink-app/releases) and download the latest APK for your device architecture. If you are unsure, download the universal APK.
+    2. On your device, go to **Settings → Apps → Special app access → Install unknown apps** and grant permission to your file manager or browser.
+    3. Open the downloaded APK and tap **Install**.
+
+    **Verify the APK signature**
+
+    Before installing, you can confirm the APK was signed by the Rethink team by checking the release certificate fingerprint:
+
+    ```text
+    SHA-256: 1f32d432e81a1dc5c00aafeb0c6636cd7819965d174420e59db9675dff7a88e9
+    ```
+
+    To check on a desktop machine with the Android SDK tools installed:
+
+    ```bash
+    apksigner verify --print-certs rethink-app.apk
+    ```
+
+    Look for the `SHA-256 digest` line in the output and confirm it matches the value above.
+
+    <Warning>
+      Only install APKs downloaded directly from [github.com/celzero/rethink-app/releases](https://github.com/celzero/rethink-app/releases). Do not install APKs from third-party mirror sites.
+    </Warning>
+  </Tab>
+
+  <Tab title="Obtainium">
+    [Obtainium](https://github.com/ImranR98/Obtainium) is a third-party app manager that fetches APKs directly from GitHub Releases and handles updates for you — without requiring the Play Store.
+
+    **Steps:**
+
+    1. Install Obtainium from its [GitHub releases page](https://github.com/ImranR98/Obtainium/releases) or F-Droid.
+    2. In Obtainium, tap **Add App**.
+    3. Paste the following URL:
+       ```text
+       https://github.com/celzero/rethink-app
+       ```
+    4. Tap **Add** and follow the prompts to install.
+
+    Obtainium will notify you when a new release is available and let you update with one tap.
+
+    <Tip>
+      You can also open Obtainium directly with the deep link:
+      [obtainium://add/https://github.com/celzero/rethink-app](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/celzero/rethink-app)
+    </Tip>
+  </Tab>
+</Tabs>
+
+## Build flavors
+
+| Flavor | Channel | Google services |
+|--------|---------|-----------------|
+| `fdroid` | F-Droid | None |
+| `play` | Google Play | Firebase Crashlytics |
+| `website` | GitHub Releases / direct APK | Firebase Crashlytics |
+
+All flavors share the same package name (`com.celzero.bravedns`) and core functionality.
+
+## After installation
+
+Once the app is installed, follow the [Quick start](/quickstart) guide to grant VPN permission and start protecting your traffic.

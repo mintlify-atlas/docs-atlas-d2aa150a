@@ -1,0 +1,116 @@
+---
+title: "SOCKS5 and HTTP proxies"
+description: "Route traffic through a SOCKS5 proxy (including Tor via Orbot) or an HTTP CONNECT proxy using Rethink's built-in proxy client."
+---
+
+Rethink supports two non-WireGuard proxy types: **SOCKS5** and **HTTP CONNECT**. Both are handled by [Firestack](https://github.com/celzero/firestack), a Go library that runs inside the VPN tunnel and forwards connections to the configured proxy endpoint.
+
+Proxy endpoint details are stored in the `ProxyEndpoint` database table, managed by `ProxyManager`.
+
+## SOCKS5 proxy
+
+SOCKS5 supports both TCP and UDP forwarding. Common use cases:
+
+- **Tor via Orbot** — Orbot runs a SOCKS5 listener on `127.0.0.1:9050`. Pointing Rethink at it routes your traffic through the Tor network.
+- **SSH tunnels** — `ssh -D 1080 user@host` creates a SOCKS5 proxy on `127.0.0.1:1080`.
+- **Local privacy proxies** — Any SOCKS5-compatible proxy running on your device or network.
+
+### Set up a SOCKS5 proxy
+
+<Steps>
+  <Step title="Open proxy settings">
+    Navigate to **Settings → Proxy**. You will see sections for **WireGuard**, **Orbot**, **SOCKS5**, and **HTTP proxy**.
+  </Step>
+  <Step title="Enable the SOCKS5 switch">
+    Toggle on the **SOCKS5** switch. A configuration dialog opens.
+  </Step>
+  <Step title="Enter the proxy address">
+    Fill in the **IP address** and **Port** fields. For Orbot/Tor, enter `127.0.0.1` and `9050`. For a remote proxy, enter its public IP and port.
+  </Step>
+  <Step title="Optional: enter credentials">
+    If the proxy requires authentication, enter a **Username** and **Password**. Leave both blank for unauthenticated proxies.
+  </Step>
+  <Step title="Optional: select a proxy app">
+    The **App** spinner lets you associate this proxy with a specific installed app (e.g. Orbot). This is used for display purposes and to route traffic through that app's loopback interface correctly.
+  </Step>
+  <Step title="Optional: block UDP">
+    Check **Block UDP** if the proxy does not support UDP or if you want to force TCP-only traffic (Tor does not support UDP).
+  </Step>
+  <Step title="Tap Apply">
+    Tap **Apply**. Rethink writes a `ProxyEndpoint` row to the database and activates the proxy immediately.
+  </Step>
+</Steps>
+
+<Note>
+To disable the SOCKS5 proxy, toggle the switch off. Rethink removes the proxy from active routing but keeps the saved endpoint so you can re-enable it without re-entering the details.
+</Note>
+
+## Orbot integration
+
+[Orbot](https://guardianproject.info/apps/org.torproject.android/) is the official Tor client for Android. Rethink has first-class Orbot integration via `OrbotHelper` and `FirewallManager.isOrbotInstalled()`.
+
+When you tap the **Orbot** row in proxy settings:
+
+- If Orbot is not installed, Rethink prompts you to install it and links to the download page.
+- If Orbot is installed, a bottom sheet opens (`OrbotBottomSheet`) where you can configure whether to route TCP only, TCP + DNS, or both TCP and UDP through Orbot's SOCKS5 and HTTP listeners.
+
+Orbot exposes:
+- **SOCKS5** on `127.0.0.1:9050`
+- **HTTP** on `127.0.0.1:8118`
+
+You can use either or both simultaneously.
+
+## HTTP CONNECT proxy
+
+HTTP CONNECT proxies are commonly used in corporate environments and some censorship-resistant deployments. Rethink's HTTP proxy client supports standard `CONNECT`-style tunneling.
+
+<Info>
+HTTP CONNECT proxies only tunnel TCP. UDP traffic is not forwarded — there is no UDP block option in the HTTP proxy dialog because UDP is always excluded.
+</Info>
+
+### Set up an HTTP CONNECT proxy
+
+<Steps>
+  <Step title="Enable the HTTP proxy switch">
+    In **Settings → Proxy**, toggle on the **HTTP proxy** switch.
+  </Step>
+  <Step title="Enter the proxy URL">
+    Enter the full proxy address in the format `http://host:port`, for example `http://127.0.0.1:8118` (Orbot's HTTP listener) or `http://proxy.corp.example.com:3128`.
+  </Step>
+  <Step title="Optional: select a proxy app">
+    Choose an app from the spinner if the proxy is provided by a locally running app.
+  </Step>
+  <Step title="Tap Apply">
+    Tap **Apply**. Rethink saves the endpoint and begins routing TCP traffic through the proxy.
+  </Step>
+</Steps>
+
+## Combining proxy types
+
+You can enable a SOCKS5 proxy and HTTP CONNECT proxy at the same time, alongside one or more active WireGuard configs. Use [split-tunneling](/vpn/split-tunneling) to assign specific apps to each proxy type.
+
+Example setup:
+
+| App | Proxy |
+|---|---|
+| Firefox | SOCKS5 → Tor (Orbot on `127.0.0.1:9050`) |
+| Work email | HTTP CONNECT → `proxy.corp.example.com:3128` |
+| Netflix | WireGuard → VPN provider |
+| All other apps | Default route |
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="The SOCKS5 switch toggles off immediately after I enable it">
+    This happens when another proxy type is already active and conflicts with SOCKS5. Rethink shows a toast message naming the conflicting proxy. Disable the conflicting proxy first, then re-enable SOCKS5.
+  </Accordion>
+  <Accordion title="Orbot is installed but Rethink says it is not detected">
+    Rethink checks for Orbot using `FirewallManager.isOrbotInstalled()`, which queries the package manager. If you installed Orbot while Rethink's VPN was already running, restart the VPN to refresh the package list.
+  </Accordion>
+  <Accordion title="Traffic is not going through my SOCKS5 proxy">
+    Verify that the proxy is actually listening on the address and port you entered. You can test it with `curl --socks5 127.0.0.1:9050 https://check.torproject.org` from a terminal emulator. Also check that Rethink is running in VPN mode (not DNS-only mode) — the SOCKS5 switch is disabled in DNS-only mode.
+  </Accordion>
+  <Accordion title="I need to block UDP when using Tor">
+    Enable the **Block UDP** checkbox in the SOCKS5 dialog. Tor's SOCKS5 interface does not support UDP, so blocking it prevents UDP leaks outside the proxy.
+  </Accordion>
+</AccordionGroup>

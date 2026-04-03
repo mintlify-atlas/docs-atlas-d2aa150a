@@ -1,0 +1,100 @@
+{
+  "projectType": "saas",
+  "projectName": "Rethink Firewall",
+  "projectDescription": "An Android app combining a WireGuard VPN proxifier, per-app firewall, DNS-over-HTTPS/TLS/DNSCrypt client, and network monitor to give users control over their privacy and censorship circumvention.",
+  "theme": "almond",
+  "primaryColor": "#2e3494",
+  "lightColor": "#5954a7",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guide",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "VPN & Proxies",
+            "pages": [
+              "vpn/overview",
+              "vpn/wireguard",
+              "vpn/split-tunneling",
+              "vpn/socks5-http"
+            ]
+          },
+          {
+            "group": "DNS",
+            "pages": [
+              "dns/overview",
+              "dns/resolvers",
+              "dns/blocklists",
+              "dns/custom-rules"
+            ]
+          },
+          {
+            "group": "Firewall",
+            "pages": [
+              "firewall/overview",
+              "firewall/per-app-rules",
+              "firewall/universal-rules",
+              "firewall/network-monitor"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/anti-censorship",
+              "advanced/rethink-proxy-network",
+              "advanced/backup-restore",
+              "advanced/troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Contributing",
+        "groups": [
+          {
+            "group": "Development",
+            "pages": [
+              "contributing/overview",
+              "contributing/build",
+              "contributing/architecture",
+              "contributing/testing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "WireGuard VPN client with multi-tunnel split-tunneling",
+    "Per-app firewall with screen-state and metered-connection rules",
+    "DNS-over-HTTPS, DNS-over-TLS, DNSCrypt, and ODoH client",
+    "Network monitor tracking per-app TCP/UDP/DNS connections",
+    "DNS blocklists (remote and local) for ad/malware blocking",
+    "Custom domain and IP allow/deny rules",
+    "Anti-censorship dial strategies and SOCKS5/HTTP CONNECT proxies",
+    "Rethink Proxy Network (RPN) multi-party relay",
+    "No root required; works via Android VpnService API",
+    "Available on F-Droid, Google Play, and direct APK download"
+  ],
+  "publicApiSurface": [
+    "BraveVPNService (Android VpnService)",
+    "BraveTileService (Quick Settings tile)",
+    "VpnController.start() / VpnController.stop()",
+    "FirewallManager — per-app firewall rule management",
+    "DomainRulesManager — custom domain allow/block rules",
+    "IpRulesManager — custom IP allow/block rules",
+    "RethinkBlocklistManager — remote blocklist management",
+    "WgConfigFiles / WgHopManager — WireGuard config management",
+    "PersistentState — shared preferences for all app settings",
+    "GoVpnAdapter — bridge to firestack (Go) network engine"
+  ]
+}

@@ -1,0 +1,78 @@
+---
+title: "Introduction"
+description: "Rethink DNS + Firewall + VPN gives you full control over your Android device's network traffic — no root required."
+---
+
+Rethink is a free, open-source Android app that combines a **WireGuard VPN proxifier**, a **per-app firewall**, and a **DNS-over-HTTPS/TLS/DNSCrypt client** into a single, no-root tool for privacy and censorship circumvention.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Set up Rethink and start protecting your traffic in minutes
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Download from F-Droid, Google Play, or direct APK
+  </Card>
+  <Card title="VPN & Proxies" icon="shield" href="/vpn/overview">
+    Configure WireGuard tunnels and SOCKS5/HTTP proxies
+  </Card>
+  <Card title="DNS" icon="globe" href="/dns/overview">
+    Choose your resolver and enable ad/malware blocklists
+  </Card>
+  <Card title="Firewall" icon="fire" href="/firewall/overview">
+    Block internet access per app based on connection type and screen state
+  </Card>
+  <Card title="Network Monitor" icon="chart-line" href="/firewall/network-monitor">
+    Track every DNS query and connection made by every app
+  </Card>
+</CardGroup>
+
+## What Rethink does
+
+Rethink operates as an Android VPN service — it intercepts all network traffic without requiring root access and applies your configured rules before forwarding packets.
+
+**Three core modes work together:**
+
+- **VPN / Proxifier** — Forward TCP and UDP traffic through WireGuard, SOCKS5, or HTTP CONNECT tunnels. Run multiple tunnels simultaneously with split-tunneling to route different apps through different paths.
+- **DNS** — Route all DNS queries through a resolver of your choice (DoH, DoT, DNSCrypt, ODoH). Apply blocklists to stop ads, trackers, and malware at the DNS layer.
+- **Firewall** — Block or allow individual apps based on network type (Wi-Fi vs mobile), screen state (on/off), app state (foreground/background), or custom domain and IP rules.
+
+<Note>
+Rethink is not an anonymity tool. It significantly reduces surveillance and censorship exposure but does not guarantee identity protection at all times.
+</Note>
+
+## Key features
+
+- **No root required** — Uses Android's built-in VpnService API
+- **WireGuard with split-tunneling** — Route different apps through different tunnels simultaneously
+- **Multiple DNS protocols** — DoH, DoT, DNSCrypt, ODoH, and plain DNS
+- **Per-app firewall** — Fine-grained rules based on app, network type, and screen state
+- **DNS blocklists** — Remote blocklists for ads, trackers, malware, and more
+- **Custom domain and IP rules** — Allow or block specific domains and IPs globally or per app
+- **Network monitor** — Real-time log of every connection and DNS query
+- **Anti-censorship** — Multiple dial strategies to bypass deep packet inspection
+- **Rethink Proxy Network (RPN)** — Multi-party relay for enhanced privacy
+- **Open source** — Apache-2.0 licensed, available on F-Droid without Google Play Services
+
+## Get started
+
+<Steps>
+  <Step title="Install Rethink">
+    Download from [F-Droid](https://f-droid.org/packages/com.celzero.bravedns/), [Google Play](https://play.google.com/store/apps/details?id=com.celzero.bravedns), or the [GitHub releases page](https://github.com/celzero/rethink-app/releases).
+  </Step>
+  <Step title="Grant VPN permission">
+    On first launch, Rethink will ask for permission to set up a VPN. Tap **OK** to allow it.
+  </Step>
+  <Step title="Start protection">
+    Tap the power button on the home screen. Rethink starts intercepting traffic immediately using the default DNS resolver (Rethink DNS at `sky.rethinkdns.com`).
+  </Step>
+  <Step title="Customize your setup">
+    Head to the [VPN](/vpn/overview), [DNS](/dns/overview), or [Firewall](/firewall/overview) sections to configure tunnels, resolvers, and per-app rules.
+  </Step>
+</Steps>
+
+## Community
+
+- **Telegram**: [t.me/rethinkdns](https://t.me/rethinkdns)
+- **Matrix**: [#rethinkdns:matrix.org](https://matrix.to/#/#rethinkdns:matrix.org)
+- **Reddit**: [r/rethinkdns](https://reddit.com/r/rethinkdns)
+- **Email**: [hello@celzero.com](mailto:hello@celzero.com)

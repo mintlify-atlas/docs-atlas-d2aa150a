@@ -1,0 +1,166 @@
+---
+title: "Troubleshooting"
+description: "Solutions to common Rethink issues — VPN startup failures, DNS problems, WireGuard errors, battery drain, and more."
+keywords: ["troubleshooting", "VPN won't start", "DNS not working", "WireGuard", "battery drain", "console log", "diagnostics"]
+---
+
+Use the tools and solutions below to diagnose and fix the most common Rethink issues.
+
+## Built-in diagnostic tools
+
+Before diving into specific issues, these tools help you gather information:
+
+<CardGroup cols={2}>
+  <Card title="Console log" icon="terminal">
+    **Settings → Console log** shows a real-time, searchable log of all internal events. Filter by log level and share logs as a ZIP file for bug reports.
+  </Card>
+  <Card title="Ping test" icon="signal">
+    Available in the app's diagnostic section. Tests reachability of key DNS and HTTPS endpoints through the active VPN tunnel to verify connectivity.
+  </Card>
+</CardGroup>
+
+Rethink also runs a background **DiagnosticsManager** (on Android 12+) that monitors VPN connectivity using Android's `ConnectivityDiagnosticsManager` API. It detects TCP/DNS data stalls and network connectivity changes automatically.
+
+---
+
+## Common issues
+
+<AccordionGroup>
+  <Accordion title="VPN won't start">
+    **Symptoms:** Tapping the power button does nothing, the VPN starts then immediately stops, or Android shows a VPN error notification.
+
+    **Try these steps:**
+
+    1. **Check battery optimization.** Go to **Android Settings → Battery → Battery optimization** and set Rethink to **Unrestricted** (or **Don't optimize**). Aggressive battery optimization on many OEM ROMs kills the VPN service before it can establish.
+
+    2. **Disable other VPN apps.** Android allows only one active VPN at a time. If another VPN app (including Orbot, Mullvad, or a work VPN profile) is connected, Rethink cannot start. Disconnect the other VPN first.
+
+    3. **Check always-on VPN conflicts.** If another app is set as always-on VPN in Android settings, it will block Rethink from starting. Go to **Android Settings → Network & Internet → VPN**, disable always-on for any other app, then try again.
+
+    4. **Reboot the device.** Some OEM-specific quirks require a reboot to clear a stuck VPN state.
+
+    5. **Check the console log** for error messages immediately after the startup attempt.
+  </Accordion>
+
+  <Accordion title="DNS not working">
+    **Symptoms:** Websites fail to load, apps show "no internet" even though the VPN is active, or DNS queries time out.
+
+    **Try these steps:**
+
+    1. **Run the ping test.** Go to the ping test tool in the app. It checks reachability of `1.1.1.1:53`, `8.8.8.8:53`, and several HTTPS hosts through the tunnel. If these fail, the issue is upstream network connectivity, not Rethink's config.
+
+    2. **Check your resolver.** Go to **DNS settings** and verify your selected resolver URL is correct. Try switching to the default (`https://sky.rethinkdns.com/`) to see if the issue is resolver-specific.
+
+    3. **Check "prevent DNS leaks."** If this is enabled, all DNS on port 53 is intercepted and redirected. Some enterprise or router DNS setups may not work in this mode — try toggling it off.
+
+    4. **Check firewall rules.** A universal rule blocking connections could be stopping DNS traffic. Go to **Firewall → Universal rules** and check for active blocks.
+
+    5. **Check the console log** for DNS resolution errors or timeout messages.
+  </Accordion>
+
+  <Accordion title="Apps not connecting">
+    **Symptoms:** One or more apps cannot reach the internet while others work fine.
+
+    **Try these steps:**
+
+    1. **Check per-app firewall rules.** Go to **Firewall → Apps** and find the affected app. Check whether it has any blocking rules applied — screen-off, background, metered, or a manual block.
+
+    2. **Check universal firewall rules.** Go to **Firewall → Universal rules**. Rules like "Block apps in background" or "Block on metered connection" apply to all apps and may be the cause.
+
+    3. **Check split-tunneling.** If the app is excluded from the VPN tunnel (**VPN → Split-tunneling → Excluded apps**), its traffic bypasses Rethink entirely. DNS rules and firewall rules will not apply to excluded apps.
+
+    4. **Check proxy settings.** If a WireGuard or SOCKS5 proxy is configured for the app and that proxy is unreachable, the app's connections will fail. Verify the proxy endpoint is online.
+
+    5. **Check DNS rules for the app.** Custom domain block rules may be blocking domains the app needs. Check **DNS → Custom rules** for any rules affecting the affected app.
+  </Accordion>
+
+  <Accordion title="WireGuard not connecting">
+    **Symptoms:** The WireGuard tunnel shows as inactive, handshake fails, or traffic does not route through the tunnel.
+
+    **Try these steps:**
+
+    1. **Verify the endpoint.** Go to **VPN → WireGuard** and check the peer endpoint address and port. Ensure the server is online and the address is correct.
+
+    2. **Check if the port is blocked.** Some ISPs block non-standard UDP ports. Try changing the WireGuard listen port to 51820 (default), 443, or 53 if your provider supports it.
+
+    3. **Check the allowed IPs.** If `AllowedIPs` is set to `0.0.0.0/0` (full tunnel), all traffic routes through WireGuard. If the WireGuard server is unreachable, all traffic will fail. Narrow the `AllowedIPs` to specific subnets for split-tunnel setups.
+
+    4. **Check the DNS setting on the tunnel.** If the WireGuard peer specifies a DNS that is not reachable, name resolution will fail for apps routed through that tunnel.
+
+    5. **Recheck private key and peer public key.** A wrong key silently causes handshake failures with no obvious error.
+  </Accordion>
+
+  <Accordion title="High battery drain">
+    **Symptoms:** Rethink appears in the battery usage list with higher-than-expected consumption.
+
+    **Try these steps:**
+
+    1. **Check background firewall rules.** The firewall evaluates every connection attempt. Very chatty apps (apps that make hundreds of connections per hour in the background) increase CPU usage. Consider blocking background connections for known offenders via **Firewall → Apps**.
+
+    2. **Check the network monitor.** Go to **Firewall → Network monitor** to identify which apps are making excessive connections. An app making thousands of retried connections per hour is likely the root cause, not Rethink itself.
+
+    3. **Check log level.** If the console log level is set to verbose or debug, Rethink writes a large number of log entries, increasing CPU and I/O. Go to **Console log → filter** and set the level to **Error** or **Warning** for production use.
+
+    4. **Check connectivity checks.** On Play Store builds, periodic connectivity checks are enabled by default. These add minimal overhead, but you can disable them in advanced settings if needed.
+
+    5. **Set battery optimization to unrestricted.** Paradoxically, some OEMs cause higher battery use by aggressively restarting killed services. Setting Rethink to unrestricted battery use prevents thrashing.
+  </Accordion>
+
+  <Accordion title="App crashes or unexpected behavior">
+    **Symptoms:** Rethink crashes, freezes, or behaves unexpectedly.
+
+    **Collect logs and report:**
+
+    1. **Open the console log.** Go to **Settings → Console log** immediately after the issue occurs.
+
+    2. **Set the log level.** If you can reproduce the issue, set the log level to **Debug** or **Verbose** before reproducing it, then collect logs afterward.
+
+    3. **Share logs.** Tap the **Share** button (or the floating action button) to export logs as a ZIP file. The file is named `rethink_app_logs_<version>_<timestamp>.zip`.
+
+    4. **File a GitHub issue.** Open an issue at [github.com/celzero/rethink-app/issues](https://github.com/celzero/rethink-app/issues) and attach the log file. Include your Android version, device model, and Rethink version.
+
+    5. **Email the team.** You can also email [hello@celzero.com](mailto:hello@celzero.com) with the log file attached.
+  </Accordion>
+
+  <Accordion title="Always-on VPN not working">
+    **Symptoms:** After a reboot, Rethink does not start automatically even though always-on VPN is enabled in the app.
+
+    **Steps to enable always-on VPN correctly:**
+
+    1. Go to **Android Settings → Network & Internet → VPN** (the path varies by OEM — search for "VPN" in settings).
+    2. Tap the gear icon next to **Rethink DNS**.
+    3. Enable **Always-on VPN**.
+    4. Optionally enable **Block connections without VPN** (kill switch) to prevent any traffic from leaking if Rethink hasn't started yet.
+
+    <Info>
+    Always-on VPN is managed by Android, not by Rethink. The toggle inside Rethink's settings tells Android to start Rethink after boot, but the system-level always-on setting is required for it to work reliably across reboots and after app updates.
+    </Info>
+  </Accordion>
+
+  <Accordion title="Broken connectivity after disabling VPN">
+    **Symptoms:** After stopping the Rethink VPN, internet access stops working for some or all apps.
+
+    **What's happening:** When Rethink stops, Android needs to tear down the VPN tunnel and re-route traffic through the physical network interface. On some devices and Android versions, this transition gets stuck.
+
+    **Try these steps:**
+
+    1. **Toggle Wi-Fi or mobile data off and on.** This forces Android to re-establish the network connection on the physical interface.
+
+    2. **Reboot the device.** A reboot always clears stuck VPN network state.
+
+    3. **Check `fail_open_on_no_network`.** In advanced settings, the `STALL_ON_NO_NETWORK` option (`fail_open_on_no_network`) controls what Rethink does when there is no valid network. When disabled (the default), Rethink stalls rather than passing traffic — this can look like broken connectivity. Enabling it allows traffic to pass through when no network is validated, which may help in edge cases.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Reporting bugs
+
+When filing a bug report, include:
+
+- **Rethink version** — found in **Settings → About**
+- **Android version and device model**
+- **Steps to reproduce** the issue
+- **Console log** exported as a ZIP from **Settings → Console log → Share**
+
+File reports at [github.com/celzero/rethink-app/issues](https://github.com/celzero/rethink-app/issues) or email [hello@celzero.com](mailto:hello@celzero.com).
